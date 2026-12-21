@@ -1,0 +1,584 @@
+/* Everdell Duo. Everything is prefixed "duo" so it can't affect other games. */
+.duo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.duo-main {
+  flex: 3 1 640px;
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.duo-side {
+  flex: 1 1 280px;
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+
+/* On wide screens the page doesn't scroll, so the two columns do. */
+@media (min-width: 1000px) {
+  .duo {
+    height: 100%;
+    flex-wrap: nowrap;
+  }
+  .duo-main,
+  .duo-side {
+    max-height: 100%;
+    overflow-y: auto;
+  }
+}
+
+.duo .duo-panel {
+  margin: 0;
+  padding: 10px 12px;
+  min-width: 0;
+}
+
+/* On narrow screens it's one column, with the player's controls pinned to the top. */
+@media (max-width: 999px) {
+  .duo-main,
+  .duo-side {
+    display: contents;
+  }
+  .duo .duo-panel {
+    flex: 1 1 100%;
+    box-sizing: border-box;
+  }
+  .duo .duo-choice,
+  .duo .duo-actions {
+    order: -1;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    max-height: 50vh;
+    overflow-y: auto;
+  }
+}
+
+.duo-panel h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.duo-panel p {
+  margin: 4px 0;
+}
+
+.duo-panel.is-current {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px var(--gold);
+}
+
+.duo-choice {
+  border: 2px solid var(--navy);
+}
+
+.duo-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin-bottom: 8px;
+}
+
+.duo-turn {
+  font-weight: 700;
+  color: var(--burgundy);
+}
+
+.duo .duo-board {
+  background: #dfe6c3;
+  border-color: #b9c48f;
+}
+
+/* Locations */
+.duo-events,
+.duo-places {
+  display: grid;
+  gap: 6px;
+}
+
+.duo-events {
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+}
+
+.duo-places {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+}
+
+.duo-loc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid rgba(42, 33, 24, 0.25);
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.duo-loc small {
+  font-size: 12px;
+}
+
+.duo-event {
+  background: #f6ead0;
+}
+
+.duo-event.is-claimed {
+  background: #d9d3c5;
+}
+
+.duo-river {
+  background: #bfdcdc;
+}
+
+.duo-farm {
+  background: #ead9a0;
+}
+
+.duo-loc.is-open {
+  cursor: pointer;
+  border-color: var(--navy);
+  box-shadow: 0 0 0 1px var(--navy);
+}
+
+.duo-loc.is-ticked {
+  box-shadow: 0 0 0 3px var(--burgundy);
+}
+
+.duo-loc.is-open:hover {
+  filter: brightness(1.06);
+}
+
+.duo-worker {
+  font-size: 18px;
+}
+
+/* Meadow, with the Sun and Moon path between its rows. The 7 spaces line up with the
+   card edges, so a token touches the columns on both sides of it. */
+.duo-meadow {
+  margin: 10px 0;
+  overflow-x: auto;
+  padding: 3px;
+}
+
+.duo-meadow-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(112px, 1fr));
+  gap: 6px;
+  min-width: 702px;
+}
+
+.duo-track {
+  display: flex;
+  justify-content: space-between;
+  min-width: 702px;
+  margin: 6px 0;
+  height: 30px;
+  align-items: center;
+  border-radius: 15px;
+  background: #d8bf8a;
+}
+
+.duo-space {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 44px;
+  height: 24px;
+  margin: 0 -22px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.45);
+  font-size: 18px;
+}
+
+.duo-space:first-child {
+  margin-left: 0;
+}
+
+.duo-space:last-child {
+  margin-right: 0;
+}
+
+/* Cards */
+.duo-cards,
+.duo-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  gap: 6px;
+}
+
+.duo-options {
+  margin-bottom: 8px;
+}
+
+/* Positioned, so the hidden full text stays inside the card. */
+.duo-card {
+  --card: #555;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid rgba(42, 33, 24, 0.35);
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fbf1dc;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: left;
+}
+
+button.duo-card {
+  cursor: pointer;
+}
+
+button.duo-card:hover {
+  filter: brightness(1.05);
+}
+
+.duo-card.is-empty {
+  min-height: 150px;
+  background: none;
+  border-style: dashed;
+}
+
+.duo-card.is-playable {
+  box-shadow: 0 0 0 2px var(--navy);
+}
+
+.duo-card.is-selected {
+  box-shadow: 0 0 0 3px var(--burgundy);
+}
+
+.duo-green { --card: #3f7a35; }
+.duo-red { --card: #8e2430; }
+.duo-purple { --card: #5b3a94; }
+.duo-blue { --card: #2a5f86; }
+.duo-tan { --card: #7b6750; }
+
+.duo-card-art {
+  position: relative;
+  display: block;
+  height: 84px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.1)) var(--card);
+  background-size: cover;
+  background-position: center 20%;
+}
+
+.duo-card-cost {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+}
+
+.duo-card-cost .duo-count {
+  padding: 0 4px;
+  border-radius: 8px;
+  background: rgba(255, 252, 245, 0.92);
+}
+
+.duo-card-guess {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* The name band, as printed: type, color, NAME, points. */
+.duo-card-name {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 4px;
+  background: var(--card);
+  color: #fff;
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.duo-card-type {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  background: rgba(255, 252, 245, 0.9);
+  font-size: 11px;
+}
+
+.duo-card-star {
+  position: absolute;
+  bottom: 3px;
+  left: 3px;
+}
+
+.duo-star {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  background: rgba(255, 252, 245, 0.9);
+  color: #8d8d8d;
+  font-size: 14px;
+}
+
+.duo-card-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.duo-card-points {
+  display: inline-block;
+  min-width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--gold);
+  color: var(--ink);
+  line-height: 18px;
+  text-align: center;
+}
+
+/* The effect, centered on parchment like the printed cards. */
+.duo-card-text {
+  flex: 1;
+  display: block;
+  padding: 5px 6px 6px;
+  background: #f5e9cc;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.duo-card-text .duo-icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* Shown first on red cards and purple cards, on a line of their own. */
+.duo-card-text .duo-worker-spot,
+.duo-card-text .duo-end-points {
+  display: flex;
+  width: fit-content;
+  margin: 0 auto 2px;
+}
+
+.duo-worker-spot {
+  padding: 1px 7px;
+  border: 1px solid rgba(42, 33, 24, 0.5);
+  border-radius: 50%;
+  font-size: 10px;
+}
+
+.duo-end-points {
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--gold);
+  box-shadow: inset 0 0 0 2px rgba(120, 80, 0, 0.35);
+  color: var(--ink);
+  font-weight: 800;
+  line-height: 22px;
+}
+
+.duo-activate {
+  color: #b48a2c;
+  font-size: 15px;
+}
+
+.duo-trade {
+  margin: 0 2px;
+  color: #6b3f1d;
+  font-size: 11px;
+}
+
+.duo-neq {
+  margin: 0 1px;
+  font-weight: 800;
+}
+
+/* Full text while hovering a card. Drawn on the page body. */
+.duo-card-tip {
+  --card: #555;
+  position: fixed;
+  z-index: 1000;
+  padding: 8px 10px;
+  border: 1px solid rgba(42, 33, 24, 0.35);
+  border-top: 4px solid var(--card);
+  border-radius: 8px;
+  background: #fffaf0;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+.duo-card-tip p {
+  margin: 4px 0 0;
+}
+
+.duo-card-tip-meta {
+  color: #6b5d4c;
+  font-size: 12px;
+}
+
+.duo-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.duo-card-extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px 4px;
+  border-top: 1px dashed rgba(42, 33, 24, 0.3);
+}
+
+/* Counts and icons */
+.duo-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.duo-item-text {
+  margin-left: 2px;
+  white-space: normal;
+}
+
+.duo-icon {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  vertical-align: middle;
+}
+
+/* Card symbols, written {name} in card text */
+.duo-sym {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  line-height: 1;
+}
+
+.duo-card-arrow {
+  position: relative;
+  margin-right: 2px;
+}
+
+.duo-card-arrow > span {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.duo-card-arrow.is-up > span { color: #2f7d2a; }
+.duo-card-arrow.is-down > span { color: #b3261e; }
+
+.duo-card-arrow > .duo-card-arrow-meadow {
+  top: -4px;
+  left: -4px;
+  right: auto;
+  bottom: auto;
+  font-size: 9px;
+}
+
+.duo-rules h4 {
+  margin: 10px 0 4px;
+}
+
+.duo-rules ul {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+
+.duo-rules li {
+  margin: 2px 0;
+}
+
+.duo-symbols {
+  list-style: none;
+  padding-left: 0 !important;
+}
+
+.duo-supply {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.duo-supply .duo-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.duo-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.duo-scores {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.duo-scores th,
+.duo-scores td {
+  padding: 2px 4px;
+  text-align: left;
+}
+
+.duo-scores tr:last-child > * {
+  border-top: 1px solid var(--line-strong);
+  font-weight: 700;
+}
+
+.duo-log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 260px;
+  overflow-y: auto;
+  font-size: 13px;
+}
