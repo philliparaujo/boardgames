@@ -71,8 +71,14 @@ export const SYMBOLS: Record<string, { label: string; render: () => ReactNode }>
   critter: { label: "Critter", render: () => <Glyph char="🐭" label="Critter" /> },
   construction: { label: "Construction", render: () => <Glyph char="🏠" label="Construction" /> },
   occupied: { label: "Occupied token", render: () => <Glyph char="🚪" label="Occupied token" /> },
-  sun: { label: "the Sun", render: () => <Glyph char="☀️" label="the Sun" /> },
-  moon: { label: "the Moon", render: () => <Glyph char="🌙" label="the Moon" /> },
+  sun: {
+    label: "the Sun. A Meadow card \"by the Sun\" is in one of the two columns touching it",
+    render: () => <Glyph char="☀️" label="the Sun: a card by the Sun is in a column touching it" />,
+  },
+  moon: {
+    label: "the Moon. A Meadow card \"by the Moon\" is in one of the two columns touching it",
+    render: () => <Glyph char="🌙" label="the Moon: a card by the Moon is in a column touching it" />,
+  },
   star: {
     label: "star ability: only one can be used per card played",
     render: () => <Glyph char="★" label="Star ability: only one can be used per card played" className="duo-star" />,
@@ -143,15 +149,18 @@ interface CardViewProps {
   onClick?: () => void;
   selected?: boolean;
   highlight?: boolean; // can be played now
+  // Playable only through an ability (Innkeeper, Dungeon, Occupied token...), shown differently.
+  special?: boolean;
+  marks?: ReactNode; // badges on the picture, such as the Sun or Moon it touches
   children?: ReactNode; // tokens and workers on the card
 }
 
-export function CardView({ id, onClick, selected, highlight, children }: CardViewProps) {
+export function CardView({ id, onClick, selected, highlight, special, marks, children }: CardViewProps) {
   const c = cardData(id);
   const [tip, setTip] = useState<DOMRect | null>(null);
   const classes = ["duo-card", `duo-${c.color}`];
   if (selected) classes.push("is-selected");
-  if (highlight) classes.push("is-playable");
+  if (highlight) classes.push(special ? "is-playable is-special" : "is-playable");
   // The star is printed on the picture, not in the text.
   const star = c.text.indexOf("{star}") !== -1;
   const text = c.text.replace(/\{star\}\s*/, "");
@@ -172,6 +181,7 @@ export function CardView({ id, onClick, selected, highlight, children }: CardVie
           )}
         </span>
         {star && <span className="duo-card-star">{SYMBOLS.star.render()}</span>}
+        {marks && <span className="duo-card-marks">{marks}</span>}
         {c.source === "placeholder" && (
           <span className="duo-card-guess" title="Cost and points are placeholders, not checked against the real card">
             ?

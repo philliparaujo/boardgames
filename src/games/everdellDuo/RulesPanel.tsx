@@ -32,9 +32,13 @@ export function RulesPanel() {
           opponent's city gives them 1 point token.
         </li>
         <li>
-          <strong>Play a card</strong>, moving the 🌙 Moon. Play it from your hand, or from the Meadow if the
-          card touches the Sun or the Moon. That means it's in a column on either side of the token's space.
-          Pay its cost, top left. Green and tan cards take effect as soon as they're played. Every effect is
+          <strong>Play a card</strong>, moving the 🌙 Moon. Play it from your hand, or from the Meadow if it's{" "}
+          <strong>by the Sun or by the Moon</strong>. The tokens sit on the corners between Meadow columns, so each
+          one touches the column on its left and the one on its right, top and bottom row: 4 cards. A card in
+          those columns is "by" that token, and is marked ☀️ or 🌙 on the board. At the start of a season both
+          tokens are on the first space, so only the 2 cards in the first column are reachable. Cards like the
+          Inn ("play a card by the 🌙") only reach the cards by that one token. Pay the card's cost, shown top
+          left. Green and tan cards take effect as soon as they're played. Every effect is
           optional.
         </li>
         <li>

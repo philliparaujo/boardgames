@@ -98,6 +98,7 @@ export function reduce(game: GameDoc<DuoState>, action: DuoAction, playerId: str
     if (playerId !== game.createdBy) throw new Error("Only the host can start the game");
     if (game.players.length !== 2) throw new Error("Everdell Duo needs exactly 2 players");
     const s = newGame(game.players.map((p) => p.id), Math.floor(Math.random() * 2147483648));
+    s.hideScores = action.hideScores !== false;
     return finish(game, run(s, { type: "setup" }, s.tortoise, []));
   }
 
@@ -181,11 +182,12 @@ export function newGame(playerIds: string[], seed: number): DuoState {
   s.meadow = s.deck.splice(0, MEADOW_SIZE);
   s.riverDeck = shuffle(s, RIVER_TILES.map((r) => r.id));
   s.river = s.riverDeck.splice(0, 2);
-  const chosen = ["faire"];
+  const chosen: string[] = [];
   for (const set of ["A", "B", "C", "D", "E"]) {
     chosen.push(shuffle(s, EVENTS.filter((e) => e.set === set).map((e) => e.id))[0]);
   }
-  s.events = shuffle(s, chosen).map((id) => ({ id, claimedBy: null }));
+  // The Faire is always in play, so it sits last, after the shuffled Events.
+  s.events = [...shuffle(s, chosen), "faire"].map((id) => ({ id, claimedBy: null }));
   for (const id of order) s.players[id].hand = s.deck.splice(0, 2);
   return s;
 }
@@ -580,6 +582,28 @@ export function waysToPlay(s: DuoState, p: string, id: string, offer: PlayOffer)
   return ways;
 }
 
+// Why a playable card can be played: [] when its cost can simply be paid, otherwise the
+// abilities that make it playable (an Occupied token, a star card, the Courthouse, the Judge).
+export function playVia(s: DuoState, p: string, id: string): string[] {
+  const card = cardData(id);
+  const have = s.players[p].resources;
+  const ways = waysToPlay(s, p, id, NO_OFFER);
+  const plain = (w: Way) =>
+    w.kind === "discard" ||
+    (w.kind === "resources" && !w.star && !w.courthouse && RESOURCES.every((r) => (card.cost[r] ?? 0) <= have[r]));
+  if (ways.some(plain)) return [];
+  const names = ways.map((w) =>
+    w.kind === "occupied"
+      ? "an Occupied token"
+      : w.star
+        ? `the ${cardData(w.star).name}`
+        : w.courthouse
+          ? "the Courthouse"
+          : "the Judge",
+  );
+  return names.filter((n, i) => names.indexOf(n) === i);
+}
+
 // Every affordable way to pay the card's cost after a discount of any resources.
 export function payments(s: DuoState, p: string, card: CardData, discount: number): Resources[] {
   const cost = { ...noResources(), ...card.cost };
@@ -880,6 +904,8 @@ export function parseAction(action: unknown): DuoAction {
   };
   switch (a.type) {
     case "start":
+      if (a.hideScores !== undefined && typeof a.hideScores !== "boolean") throw new Error("Invalid action: hideScores");
+      return a.hideScores === undefined ? { type: "start" } : { type: "start", hideScores: a.hideScores as boolean };
     case "cancel":
       return { type: a.type };
     case "placeWorker":

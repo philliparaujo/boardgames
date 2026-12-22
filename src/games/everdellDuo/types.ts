@@ -148,11 +148,14 @@ export interface DuoState {
   turn: { base: string; action: string; by: string; answers: { ids: string[] }[]; canCancel: boolean } | null;
   results: Results | null;
   log: LogEntry[];
+  // Running scores are hidden until the game ends. Missing in older games: shown.
+  hideScores?: boolean;
 }
 
 export type Track = "sun" | "moon";
 export type DuoAction =
-  | { type: "start" }
+  // hideScores: keep running scores hidden until the game ends (the default).
+  | { type: "start"; hideScores?: boolean }
   | { type: "placeWorker"; loc: Loc }
   | { type: "playCard"; card: string }
   // from: "deck", or the id of a Meadow card

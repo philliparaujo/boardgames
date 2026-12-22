@@ -1,7 +1,7 @@
 import { GameDoc } from "../../types";
 import { CARD_INDEX } from "./cardIndex";
 import { CARDS, EVENTS, RIVER_TILES } from "./data";
-import { allLocs, newGame, parseAction, playableCards, reduce, TRACK_END, workerProblem } from "./rules";
+import { allLocs, newGame, parseAction, playableCards, playVia, reduce, TRACK_END, workerProblem } from "./rules";
 import { journeyWinner, scorePlayer } from "./scoring";
 import { COLORS, DuoAction, DuoState, RESOURCES, Resources } from "./types";
 
@@ -74,6 +74,17 @@ describe("component data", () => {
     for (const set of ["A", "B", "C", "D", "E"]) expect(EVENTS.filter((e) => e.set === set)).toHaveLength(6);
     expect(new Set(EVENTS.map((e) => e.id)).size).toBe(31);
     expect(new Set(RIVER_TILES.map((r) => r.id)).size).toBe(20);
+  });
+
+  it("deals one Event from each set, with the Faire always last", () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const ids = newGame([A, B], seed).events.map((e) => e.id);
+      expect(ids).toHaveLength(6);
+      expect(ids[5]).toBe("faire");
+      expect(ids.slice(0, 5).map((id) => EVENTS.find((e) => e.id === id)!.set)).toEqual(
+        expect.arrayContaining(["A", "B", "C", "D", "E"]),
+      );
+    }
   });
 });
 
@@ -269,6 +280,24 @@ describe("playing cards", () => {
     expect(s.players[A].resources).toEqual({ twig: 0, resin: 0, pebble: 1, berry: 0 });
     expect(s.players[A].city).toEqual(["mine"]);
     expect([s.sun, s.moon, s.current]).toEqual([0, 1, B]);
+  });
+
+  it("says when a card is only playable through an ability", () => {
+    const g = (berries: number) =>
+      game((s) => {
+        hand(s, A, "historian");
+        city(s, A, "innkeeper");
+        give(s, A, { berry: berries });
+      }).state!;
+    expect(playableCards(g(1), A)).toContain("historian");
+    expect(playVia(g(1), A, "historian")).toEqual(["the Innkeeper"]);
+    expect(playVia(g(4), A, "historian")).toEqual([]);
+  });
+
+  it("hides scores by default, unless the host turns that off", () => {
+    expect(reduce(waiting(), { type: "start" }, A).state!.hideScores).toBe(true);
+    expect(reduce(waiting(), { type: "start", hideScores: false }, A).state!.hideScores).toBe(false);
+    expect(parseAction({ type: "start", hideScores: false })).toEqual({ type: "start", hideScores: false });
   });
 
   it("only reaches Meadow cards next to the Sun or Moon", () => {

@@ -14,7 +14,8 @@
 }
 
 .duo-side {
-  flex: 1 1 280px;
+  flex: 1 1 250px;
+  max-width: 320px;
   min-width: 0;
   display: grid;
   gap: 12px;
@@ -92,8 +93,39 @@
 }
 
 .duo .duo-board {
-  background: #dfe6c3;
-  border-color: #b9c48f;
+  --duo-season-bg: #dfe6c3;
+  --duo-season-line: #b9c48f;
+  --duo-season-ink: #3c4a1c;
+  --duo-season-muted: #5d6b3a;
+  background: var(--duo-season-bg);
+  border-color: var(--duo-season-line);
+  transition: background-color 0.4s, border-color 0.4s;
+}
+
+/* The board takes the season's colour. */
+.duo .duo-board.is-winter {
+  --duo-season-bg: #dbe9f4;
+  --duo-season-line: #a9c3d8;
+  --duo-season-ink: #23415a;
+  --duo-season-muted: #46637b;
+}
+.duo .duo-board.is-spring {
+  --duo-season-bg: #e0ecc8;
+  --duo-season-line: #b4c98e;
+  --duo-season-ink: #3c4a1c;
+  --duo-season-muted: #5d6b3a;
+}
+.duo .duo-board.is-summer {
+  --duo-season-bg: #f6eeb4;
+  --duo-season-line: #d9c972;
+  --duo-season-ink: #5a4a10;
+  --duo-season-muted: #75652a;
+}
+.duo .duo-board.is-autumn {
+  --duo-season-bg: #f7dcbc;
+  --duo-season-line: #dfae7c;
+  --duo-season-ink: #6a3a12;
+  --duo-season-muted: #84552d;
 }
 
 /* Locations */
@@ -107,8 +139,60 @@
   grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
 }
 
+/* River and Farms side by side, each with its own label. */
 .duo-places {
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  grid-template-columns: 2fr 4fr;
+  gap: 10px;
+}
+
+@media (max-width: 700px) {
+  .duo-places {
+    grid-template-columns: 1fr;
+  }
+}
+
+.duo-place-group h5 {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+
+.duo-place-group h5 small,
+.duo-section-title small {
+  margin-left: 6px;
+  color: var(--duo-season-muted);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.duo-place-row {
+  display: grid;
+  gap: 6px;
+}
+
+.duo-place-row.is-river {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.duo-place-row.is-farm {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.duo-place-row .duo-loc {
+  min-height: 52px;
+  justify-content: center;
+}
+
+/* A label above each group on the board. */
+.duo-section-title {
+  margin: 12px 0 6px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--duo-season-line);
+  color: var(--duo-season-ink);
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .duo-loc {
@@ -135,6 +219,29 @@
 
 .duo-event.is-claimed {
   background: #d9d3c5;
+}
+
+/* The Journey isn't a location: nobody places a worker there. */
+.duo-journey {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px;
+  border: 2px dashed var(--duo-season-line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.35);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.duo-journey small {
+  font-size: 11px;
+  font-style: italic;
+  color: var(--duo-season-muted);
 }
 
 .duo-river {
@@ -166,7 +273,7 @@
 /* Meadow, with the Sun and Moon path between its rows. The 7 spaces line up with the
    card edges, so a token touches the columns on both sides of it. */
 .duo-meadow {
-  margin: 10px 0;
+  margin: 0;
   overflow-x: auto;
   padding: 3px;
 }
@@ -199,6 +306,43 @@
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.45);
   font-size: 18px;
+}
+
+/* The token's space is ringed, so it's clear which corner it's on. */
+.duo-space.has-sun {
+  background: #fff3c4;
+  box-shadow: 0 0 0 2px #e0a800;
+}
+
+.duo-space.has-moon {
+  background: #dfe9ff;
+  box-shadow: 0 0 0 2px #4a6fb5;
+}
+
+.duo-space.has-sun.has-moon {
+  background: linear-gradient(90deg, #fff3c4 50%, #dfe9ff 50%);
+  box-shadow: 0 0 0 2px #7a6a3a;
+}
+
+.duo-track-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin: 4px 2px 0;
+  font-size: 13px;
+}
+
+.duo-card-marks {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: flex;
+  gap: 2px;
+  padding: 1px 4px;
+  border-radius: 9px;
+  background: rgba(255, 252, 245, 0.92);
+  font-size: 13px;
+  line-height: 16px;
 }
 
 .duo-space:first-child {
@@ -258,6 +402,22 @@ button.duo-card:hover {
   box-shadow: 0 0 0 2px var(--navy);
 }
 
+/* Playable only through an ability, not by paying its cost. */
+.duo-card.is-playable.is-special {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #7a4fc0;
+}
+
+.duo-card-via {
+  display: block;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: #7a4fc0;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+
 .duo-card.is-selected {
   box-shadow: 0 0 0 3px var(--burgundy);
 }
@@ -316,10 +476,9 @@ button.duo-card:hover {
   background: var(--card);
   color: #fff;
   font-weight: 700;
-  font-size: 11px;
-  letter-spacing: 0.02em;
+  font-size: 10.5px;
+  letter-spacing: 0.01em;
   text-transform: uppercase;
-  overflow-wrap: anywhere;
 }
 
 .duo-card-type {
