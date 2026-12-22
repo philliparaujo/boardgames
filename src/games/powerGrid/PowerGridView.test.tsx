@@ -9,7 +9,10 @@ const players = [
   { id: "bob", name: "Bob" },
 ];
 
-function record(status: "waiting" | "started" | "finished", state?: PowerGridState): GameRecord {
+function record(
+  status: "waiting" | "started" | "finished",
+  state?: PowerGridState,
+): GameRecord {
   return {
     id: "g1",
     gameType: "powerGrid",
@@ -47,20 +50,32 @@ describe("PowerGridView", () => {
       "alice",
     );
     const game: GameRecord = { ...started, id: "g1" } as GameRecord;
-    const html = render(game, game.state ? (game.state as PowerGridState).current! : "alice");
-    expect(html).toContain("Northmarch");
+    const html = render(
+      game,
+      game.state ? (game.state as PowerGridState).current! : "alice",
+    );
+    expect(html).toContain("Germany");
     expect(html).toContain("Your turn");
     expect(html).toContain("Auction");
-    expect(html).toContain("Halden");
+    expect(html).toContain("Hamburg");
   });
 
   it("renders the final scores once the game is over", () => {
-    const started = reduce({ ...record("waiting") }, { type: "start" }, "alice");
+    const started = reduce(
+      { ...record("waiting") },
+      { type: "start" },
+      "alice",
+    );
     const s = started.state as PowerGridState;
     const finished = record("finished", {
       ...s,
       results: {
-        scores: s.order.map((id) => ({ id, cities: 0, capacity: 0, money: 50 })),
+        scores: s.order.map((id) => ({
+          id,
+          cities: 0,
+          capacity: 0,
+          money: 50,
+        })),
         winners: [s.order[0]],
       },
     });
