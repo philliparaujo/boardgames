@@ -1,5 +1,4 @@
 import { Notation, SYMBOLS } from "./CardView";
-import { LOCATION_INDEX } from "./cardIndex";
 import { JOURNEY_POINTS } from "./data";
 
 // In-app rules summary of Everdell Duo's competitive mode, as this game plays it.
@@ -14,17 +13,17 @@ export function RulesPanel() {
       <ul>
         <li>Build a city of Constructions 🏠 and Critters 🐭. The most points after four seasons wins.</li>
         <li>
-          One player is the Hare 🐇 and the other the Tortoise 🐢, at random. Each has 3 workers. The Hare starts
-          with 3 cards and the Tortoise with 4 (one of them taken from the Meadow). The Hare moves first.
+          One player is the Hare 🐇 and the other the Tortoise 🐢, at random. Each has 3 workers. The Hare moves
+          first, the Tortoise starts with one extra card taken from the Meadow.
         </li>
         <li>
           The Meadow holds 12 face-up cards in two rows. Between the rows is a path with the Sun ☀️ and Moon 🌙,
-          which both start at the left.
+          which move from left to right.
         </li>
       </ul>
 
       <h4>On your turn</h4>
-      <p>Do one of these. Each one moves the Sun or the Moon one space to the right:</p>
+      <p>Do one of these. Each action moves the Sun or Moon one space to the right:</p>
       <ul>
         <li>
           <strong>Place a worker</strong>, moving the ☀️ Sun. Use a Farm, a River location, an Event or a red
@@ -32,19 +31,13 @@ export function RulesPanel() {
           opponent's city gives them 1 point token.
         </li>
         <li>
-          <strong>Play a card</strong>, moving the 🌙 Moon. Play it from your hand, or from the Meadow if it's{" "}
-          <strong>by the Sun or by the Moon</strong>. The tokens sit on the corners between Meadow columns, so each
-          one touches the column on its left and the one on its right, top and bottom row: 4 cards. A card in
-          those columns is "by" that token, and is marked ☀️ or 🌙 on the board. At the start of a season both
-          tokens are on the first space, so only the 2 cards in the first column are reachable. Cards like the
-          Inn ("play a card by the 🌙") only reach the cards by that one token. Pay the card's cost, shown top
-          left. Green and tan cards take effect as soon as they're played. Every effect is
-          optional.
+          <strong>Play a card</strong>, moving the 🌙 Moon. Play it from your hand, or from the Meadow if it's by
+          the Sun or by the Moon. Pay the card's cost, shown top left. Green and tan cards take effect as soon as
+          they're played. Every effect is optional.
         </li>
         <li>
-          <strong>Pick a card</strong> and move <em>either</em> the Sun or the Moon (if one can't move, move the
-          other). Draw from the deck, or take any card from the Meadow, even one away from the tokens. There's no
-          hand limit.
+          <strong>Pick a card</strong>, moving either the ☀️ Sun or the 🌙 Moon. You can draw from the deck or
+          take <em>any</em> card from the Meadow. There's no hand limit.
         </li>
       </ul>
       <p>
@@ -58,54 +51,36 @@ export function RulesPanel() {
           <strong>Farms</strong>: the same 4 spaces all game.
         </li>
         <li>
-          <strong>River</strong>: 2 tiles, replaced with 2 new ones at the start of each season. Most just give
-          resources. The others:
+          <strong>River</strong>: 2 tiles, changes at the start of each season.
+        </li>
+        <li>
+          <strong>Red Destination cards</strong> in either city.
+        </li>
+        <li>
+          <strong>Events</strong>. To achieve one, use your turn to place a worker on it, which moves the Sun. You
+          can do this in any season, as long as you meet its requirement, have a worker left, and the Sun can
+          still move. You keep the tile, worth its points at the end of the game, and immediately gain the
+          event's reward. Only one player can achieve each Event in a game. Requirements count cards in your city
+          unless otherwise specified. The Journey isn't visited: at the end, it goes to whoever has more cards in
+          hand and city combined, or nobody on a tie. Events marked * are placeholders, not real tiles.
           <ul>
-            {LOCATION_INDEX.filter(([title]) => title === "River locations")[0][1].slice(0, -1).map((line) => (
-              <li key={line}>{line}</li>
-            ))}
+            <li>
+              <strong>"More X + Y (N)"</strong>: your total of the two must be more than your opponent's (a tie
+              isn't enough) and at least N, with at least 1 of each.
+            </li>
+            <li>
+              The Juggler achieves an Event without a worker, even an occupied one, but without the board reward.
+              The Bridge, the Pirate Ship and the River tile that copies a worker can't be used on Events.
+            </li>
           </ul>
         </li>
-        <li>
-          <strong>Red Destination cards</strong> in either city, as above.
-        </li>
-      </ul>
-
-      <h4>Events</h4>
-      <ul>
-        <li>
-          The six tiles along the top are locations too. To achieve one, use your turn to <strong>place a
-          worker</strong> on it, which moves the Sun. You can do this in any season, as long as you meet its
-          requirement at that moment, have a worker left and the Sun can still move.
-        </li>
-        <li>
-          You keep the tile, worth its points at the end of the game, and immediately gain the reward printed
-          below it on the board. Only one player can achieve each Event, and it stays achieved.
-        </li>
-        <li>
-          Requirements count cards in your city, unless they say "in hand" or show resources. "3 of one color
-          (not green)" means 3 cards of any single color other than green.
-        </li>
-        <li>
-          <strong>"More X + Y (N)"</strong>: your total of the two must be more than your opponent's (a tie isn't
-          enough) and at least N, with at least 1 of each.
-        </li>
-        <li>
-          The Juggler achieves an Event without a worker, even an occupied one, but without the board reward. The
-          Bridge, the Pirate Ship and the River tile that copies a worker can't be used on Events.
-        </li>
-        <li>
-          The <strong>Journey</strong> isn't visited: at the end, it goes to whoever has more cards in hand and
-          city combined, or nobody on a tie.
-        </li>
-        <li>Events marked * are placeholders, not the real tiles.</li>
       </ul>
 
       <h4>Seasons</h4>
       <p>
-        Once the Sun reaches the end, no more workers can be placed. Once the Moon does, no more cards can be
-        played. When both are at the end, the season ends: workers come back, both tokens go back to the start,
-        and 2 new River tiles come out.
+        Once the Sun reaches the end, no more workers can be placed. Once the Moon reaches the end, no more cards
+        can be played. When both reach the end, the season ends: workers come back, both tokens go back to the
+        start, and 2 new River tiles come out. Additionally:
       </p>
       <ul>
         <li>
@@ -149,10 +124,9 @@ export function RulesPanel() {
         </li>
         <li>
           <strong>Occupied tokens</strong> 🚪: play a Critter for 0 berries by putting an Occupied token on any
-          Construction in your city of the same color. You can have only 1 token on each color: once a green
-          Construction holds one, no more tokens can go on green cards, so they can't pay for more green Critters.
-          You start with none, and gain them from the Farm that gives them, the Shepherd and the Road. The Fool
-          returns one to your supply, freeing its color again.
+          Construction in your city of the same color. You can have only 1 token on each color. You start with
+          none, and can only gain them from one Farm tile, the Shepherd, and the Road. You can return one to your
+          supply with the Fool.
         </li>
         <li>
           <strong>Discard costs</strong> <Notation text="{discard}" />: the Crane, Pirate Ship, Innkeeper and
