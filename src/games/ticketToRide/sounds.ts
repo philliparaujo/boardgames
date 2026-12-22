@@ -15,7 +15,7 @@ const MUTE_KEY = "boardgames.muted";
 
 let ctx: AudioContext | null = null;
 
-function audio(): AudioContext | null {
+export function audio(): AudioContext | null {
   if (typeof window === "undefined") return null;
   const Ctor =
     window.AudioContext ??
@@ -49,7 +49,7 @@ export function setMuted(muted: boolean) {
 }
 
 // One note: frequency in Hz, start offset and duration in seconds.
-function tone(
+export function tone(
   c: AudioContext,
   freq: number,
   start: number,
@@ -73,7 +73,7 @@ function tone(
 }
 
 // Short burst of filtered noise, like a card sliding.
-function swish(c: AudioContext, start: number, duration: number, volume = 0.15) {
+export function swish(c: AudioContext, start: number, duration: number, volume = 0.15) {
   const t0 = c.currentTime + start;
   const buffer = c.createBuffer(1, Math.floor(c.sampleRate * duration), c.sampleRate);
   const data = buffer.getChannelData(0);
