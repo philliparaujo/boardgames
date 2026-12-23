@@ -98,6 +98,7 @@ function start(
     result: null,
     winner: null,
     log: [],
+    history: [{ hand: 0, chips: Object.fromEntries(order.map((id) => [id, chips])) }],
   };
   addLog(s, null, `Game started: ${chips} chips each, blinds ${s.smallBlind}/${bigBlind}.`);
   startHand(s, true);
@@ -377,6 +378,10 @@ function endHand(s: HoldemState) {
   const shown: Record<string, { cards: string[]; hand: string }> = {};
   for (const id of Object.keys(evals)) shown[id] = { cards: s.seats[id].hole, hand: evals[id].name };
   s.result = { pots: results, shown, byFold, won };
+  s.history = [
+    ...(s.history ?? []),
+    { hand: s.hand, chips: Object.fromEntries(s.order.map((id) => [id, s.seats[id].chips])) },
+  ];
 
   for (const id of s.order) s.seats[id].bet = 0;
   s.street = "done";

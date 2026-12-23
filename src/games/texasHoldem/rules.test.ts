@@ -92,6 +92,17 @@ describe("Texas Hold'em rules", () => {
     expect(chips(g)).toEqual({ a: 1000, b: 990, c: 1010 });
   });
 
+  it("records everyone's chips at the start and after each hand", () => {
+    jest.spyOn(Math, "random").mockReturnValue(0);
+    let g = reduce(waiting(["a", "b", "c"]), { type: "start" }, "a") as Game;
+    expect(g.state!.history).toEqual([{ hand: 0, chips: { a: 1000, b: 1000, c: 1000 } }]);
+    while (g.state!.street !== "done") g = go(g, g.state!.current!, { type: "fold" });
+    expect(g.state!.history).toHaveLength(2);
+    expect(g.state!.history![1]).toEqual({ hand: 1, chips: chips(g) });
+    g = go(g, "b", { type: "nextHand" });
+    expect(g.state!.history).toHaveLength(2); // nothing new until that hand ends
+  });
+
   it("enforces the minimum raise", () => {
     let g = deal({ a: 1000, b: 1000, c: 1000 });
     expect(() => go(g, "a", { type: "raise", to: 30 })).toThrow("The smallest raise is to 40");

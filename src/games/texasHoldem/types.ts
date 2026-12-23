@@ -59,6 +59,14 @@ export interface HoldemState {
   result: HandResult | null; // how the last hand ended, until the next one is dealt
   winner: string | null; // set when one player has every chip
   log: LogEntry[];
+  // Everyone's chips at the start (hand 0) and after each hand, for the chip graph.
+  // Missing in games started before it was added.
+  history?: ChipSnapshot[];
+}
+
+export interface ChipSnapshot {
+  hand: number;
+  chips: Record<string, number>;
 }
 
 export type HoldemAction =

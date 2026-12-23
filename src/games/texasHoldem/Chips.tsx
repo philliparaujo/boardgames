@@ -11,7 +11,9 @@ const DENOMINATIONS = [
 ];
 const MAX_STACKS = 4;
 const MAX_HEIGHT = 10; // chips drawn per stack; bigger stacks are drawn this tall
-const CHIP_STEP = 3; // px each chip sits above the one below
+const CHIP_STEP = 3; // each chip sits this many table units (--u) above the one below
+// A length in the table's unit (--u, which grows with a big table), or px off the table.
+const u = (n: number) => `calc(${n} * var(--u, 1px))`;
 
 // The fewest chips that make `amount`: [value, count] per denomination, biggest first.
 export function chipBreakdown(amount: number): { value: number; color: string; count: number }[] {
@@ -30,11 +32,12 @@ export function Chip({ color = DENOMINATIONS[3].color }: { color?: string }) {
 }
 
 // Stacks of chips for an amount, with the amount written beside them.
-export function ChipPile({ amount, prefix = "", className = "", style }: {
+export function ChipPile({ amount, prefix = "", className = "", style, label = true }: {
   amount: number;
   prefix?: string;
   className?: string;
   style?: CSSProperties;
+  label?: boolean; // write the amount beside the chips
 }) {
   const stacks = chipBreakdown(amount).slice(0, MAX_STACKS);
   return (
@@ -43,22 +46,24 @@ export function ChipPile({ amount, prefix = "", className = "", style }: {
         {stacks.map((st) => {
           const n = Math.min(st.count, MAX_HEIGHT);
           return (
-            <span key={st.value} className="holdem-chip-stack" style={{ height: 20 + (n - 1) * CHIP_STEP }}>
+            <span key={st.value} className="holdem-chip-stack" style={{ height: u(20 + (n - 1) * CHIP_STEP) }}>
               {Array.from({ length: n }, (_, i) => (
                 <span
                   key={i}
                   className="holdem-chip"
-                  style={{ bottom: i * CHIP_STEP, "--chip": st.color } as CSSProperties}
+                  style={{ bottom: u(i * CHIP_STEP), "--chip": st.color } as CSSProperties}
                 />
               ))}
             </span>
           );
         })}
       </span>
-      <span className="holdem-chips-amount">
-        {prefix}
-        {amount}
-      </span>
+      {label && (
+        <span className="holdem-chips-amount">
+          {prefix}
+          {amount}
+        </span>
+      )}
     </span>
   );
 }
