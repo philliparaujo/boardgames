@@ -3,3 +3,6 @@ build
 .env
 .env.local
 .env.*.local
+
+# Card art cut from the published game; kept local only
+public/adaptOrPerish/cards/*.jpg

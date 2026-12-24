@@ -1,0 +1,864 @@
+/* Adapt or Perish. Everything is prefixed "aop" so it can't affect other games. */
+.aop {
+  --aop-sand: #ecd6a6;
+  --aop-sand-deep: #e0c28a;
+  --aop-def: #fbf6ea;
+  --aop-carn: #d84f33;
+  --aop-eat: #5a9f3e;
+  --aop-other: #efc24a;
+  --aop-clim: #8fc0e4;
+  --aop-hot: #c8461f;
+  --aop-food: #d4932f;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.aop-main {
+  flex: 3 1 640px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.aop-side {
+  flex: 0 1 360px;
+  max-width: 380px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.aop .aop-panel {
+  margin: 0;
+  padding: 10px 12px;
+}
+
+.aop h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  color: var(--navy);
+  font-size: 18px;
+}
+
+/* On wide screens the page doesn't scroll: the board and the side column scroll separately. */
+@media (min-width: 1000px) {
+  .aop {
+    height: 100%;
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+  .aop-main,
+  .aop-side {
+    max-height: 100%;
+    overflow-y: auto;
+  }
+  .aop-main {
+    padding-right: 4px;
+  }
+}
+
+.aop-small {
+  font-size: 13px;
+}
+
+/* --- Top bar --- */
+.aop-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--navy);
+  color: #f6ecd6;
+}
+.aop-round {
+  font-family: var(--font-display);
+  font-size: 18px;
+}
+.aop-pill {
+  font-size: 13px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid #ffffff44;
+  color: #f6ecd6b0;
+}
+.aop-pill-on {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--ink);
+  font-weight: 700;
+}
+.aop-pill-final {
+  background: var(--aop-hot);
+  border-color: var(--aop-hot);
+  color: #fff;
+  font-weight: 700;
+}
+.aop-bar .muted {
+  color: #f6ecd6b0;
+}
+.aop-bar-meta {
+  margin-left: auto;
+  font-size: 13px;
+}
+
+/* --- Players --- */
+.aop-opponents {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+}
+.aop-player {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-top: 6px solid var(--pc);
+  border-radius: 12px;
+  padding: 8px 10px 10px;
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+.aop-player.aop-active {
+  box-shadow: 0 0 0 3px var(--pc), var(--shadow);
+}
+.aop-player > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-bottom: 8px;
+}
+.aop-tag {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--cream);
+  border: 1px solid var(--line);
+}
+.aop-tag-first {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+.aop-tag-now {
+  background: var(--pc);
+  border-color: var(--pc);
+  color: #fff;
+}
+.aop-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: stretch;
+}
+.aop-me {
+  border-top-width: 8px;
+}
+
+/* --- Species boards --- */
+.aop-species {
+  width: 140px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 7px 7px;
+  border-radius: 10px;
+  background: var(--aop-sand);
+  border: 2px solid transparent;
+}
+.aop-me .aop-species {
+  width: 170px;
+}
+.aop-species.aop-target {
+  border-color: var(--aop-hot);
+  background: color-mix(in srgb, var(--aop-hot) 14%, var(--aop-sand));
+}
+.aop-species.aop-hunter {
+  border-color: var(--ink);
+}
+.aop-creature {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.aop-species-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-align: center;
+  margin-top: -4px;
+}
+.aop-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.aop-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 24px;
+  padding: 1px 3px 1px 7px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.1;
+  border: 1px solid #0002;
+}
+.aop-chip-empty {
+  border: 1px dashed var(--line-strong);
+  background: transparent;
+}
+.aop-chip-back,
+.aop-mini-back {
+  justify-content: center;
+  background: repeating-linear-gradient(45deg, #7b4a22 0 6px, #8f5a2c 6px 12px);
+  color: #f6e4c2;
+}
+.aop-chip-hidden {
+  outline: 2px dashed var(--ink);
+  outline-offset: -2px;
+}
+.aop-chip-x {
+  flex: none;
+  width: 24px;
+  height: 22px;
+  border: 0;
+  border-radius: 5px;
+  background: #0002;
+  color: inherit;
+  cursor: pointer;
+  font-weight: 700;
+}
+.aop-def {
+  background: var(--aop-def);
+  color: var(--ink);
+}
+.aop-carn {
+  background: var(--aop-carn);
+  color: #fff;
+}
+.aop-eat {
+  background: var(--aop-eat);
+  color: #fff;
+}
+.aop-other {
+  background: var(--aop-other);
+  color: var(--ink);
+}
+.aop-clim {
+  background: var(--aop-clim);
+  color: var(--ink);
+}
+.aop-track {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.aop-cells {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 2px;
+}
+.aop-cells i {
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid var(--line-strong);
+  opacity: 0.45;
+}
+.aop-cells i.on {
+  opacity: 1;
+  background: var(--paper);
+}
+.aop-cells i.fed {
+  background: var(--aop-food);
+  border-color: #8a5a14;
+}
+.aop-cells.aop-body i.on {
+  background: #8a5a2e;
+  border-color: #5e3b1b;
+}
+.aop-fed {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+.aop-species-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+.aop-species-actions .btn {
+  flex: 1 1 auto;
+}
+.aop .aop-btn-hot {
+  background: var(--aop-hot);
+  border-color: var(--aop-hot);
+  color: #fff;
+}
+.aop .aop-btn-hot:hover:not(:disabled) {
+  background: #a83812;
+  color: #fff;
+}
+.aop-new {
+  width: 104px;
+  min-height: 120px;
+  border: 2px dashed var(--line-strong);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 700;
+  cursor: pointer;
+}
+.aop-new:hover:not(:disabled) {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+/* --- Watering Hole and prompt --- */
+.aop-middle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--aop-sand-deep);
+}
+
+/* Narrower screens: one column, in the order bar, opponents, Watering Hole, you, log, rules. */
+@media (max-width: 999px) {
+  .aop {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+  .aop-main,
+  .aop-side {
+    display: contents;
+  }
+  .aop-bar { order: 1; }
+  .aop-opponents { order: 2; }
+  .aop-middle { order: 3; }
+  .aop-me { order: 4; }
+  .aop-log { order: 5; }
+  .aop-rules { order: 6; }
+}
+@media (min-width: 640px) and (max-width: 999px) {
+  .aop-middle {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.aop-hole {
+  width: 100%;
+  max-width: 460px;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+.aop-hole-label {
+  font: 800 13px var(--font-body);
+  fill: #fff;
+  paint-order: stroke;
+  stroke: #1d5d82;
+  stroke-width: 4px;
+}
+.aop-hole-count {
+  font: 700 30px var(--font-display);
+  fill: #fff;
+}
+.aop-food-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+  font-size: 13px;
+  min-height: 30px;
+}
+.aop-mini {
+  width: 36px;
+  height: 48px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  border: 1px solid #0003;
+}
+.aop-reveal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 72px;
+  text-align: center;
+  line-height: 1.15;
+}
+.aop-prompt {
+  background: var(--paper);
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.aop-prompt-go {
+  border-color: var(--aop-hot);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--aop-hot) 25%, transparent);
+}
+.aop-prompt p {
+  margin: 6px 0 10px;
+}
+.aop-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.aop-scores {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+}
+.aop-scores th,
+.aop-scores td {
+  padding: 4px 6px;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+}
+.aop-scores th:nth-child(2),
+.aop-scores td:nth-child(2) {
+  text-align: left;
+}
+.aop-scores tr.aop-win td {
+  color: var(--burgundy);
+  font-weight: 700;
+}
+
+/* --- Hand --- */
+.aop-hand-title {
+  margin-top: 12px !important;
+}
+.aop-hand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+  align-items: flex-start;
+}
+.aop-card {
+  position: relative;
+  width: 136px;
+  height: 256px;
+  padding: 5px 6px 6px;
+  border-radius: 10px;
+  border: 1px solid #0003;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #0002;
+  transition: transform 0.12s;
+  overflow: hidden;
+}
+.aop-card:disabled {
+  cursor: default;
+}
+.aop-card-top {
+  flex: none;
+  height: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  line-height: 0;
+}
+.aop-card-name {
+  flex: none;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 1.05;
+}
+.aop-card-pic {
+  flex: none;
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 3;
+  border-radius: 6px;
+  border: 1px solid #0003;
+  overflow: hidden;
+  background: #fff6;
+}
+.aop-card-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+}
+.aop-card-scene {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.aop-scene-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.aop-scene-creature {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 0;
+}
+.aop-creature-z {
+  font: 700 9px var(--font-body);
+  fill: var(--ink);
+}
+.aop-creature-z2 {
+  font-size: 12px;
+}
+.aop-card-text {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  font-size: 11.5px;
+  line-height: 1.22;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+}
+.aop-card-foot {
+  flex: none;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.aop-card-kind {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.75;
+}
+.aop-card-food {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 3px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 13.5px;
+  background: #fffc;
+  color: #2b5e19;
+  border: 2px solid #2b5e19;
+}
+.aop-card-food.aop-neg {
+  color: #8e2414;
+  border-color: #8e2414;
+}
+.aop-card-pre {
+  width: 16px;
+  height: 16px;
+}
+.aop-pre {
+  width: 100%;
+  height: 100%;
+}
+.aop-card-sel {
+  transform: translateY(-6px);
+  box-shadow: 0 0 0 3px var(--aop-hot), 0 8px 14px #0003;
+}
+.aop-card-picked {
+  box-shadow: 0 0 0 3px var(--navy), 0 4px 10px #0003;
+}
+.aop-own-food {
+  align-self: center;
+}
+@media (max-width: 600px) {
+  .aop-card {
+    width: calc(50% - 4px);
+    height: auto;
+    min-height: 256px;
+  }
+  .aop-species,
+  .aop-me .aop-species {
+    width: calc(50% - 4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aop-card {
+    transition: none;
+  }
+  .aop-card-sel {
+    transform: none;
+  }
+}
+
+/* --- Log and rules --- */
+.aop-log ol {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  font-size: 13.5px;
+  line-height: 1.35;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+@media (min-width: 1000px) {
+  .aop-log ol {
+    max-height: none;
+  }
+}
+.aop-log li {
+  padding-left: 7px;
+  border-left: 3px solid transparent;
+  margin: 3px 0;
+}
+.aop-log .aop-log-head {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--navy);
+  margin-top: 8px;
+  border: 0;
+  padding: 0;
+}
+.aop-log .aop-log-plant {
+  border-color: var(--aop-eat);
+}
+.aop-log .aop-log-meat {
+  border-color: var(--aop-carn);
+}
+.aop-log .aop-log-warn {
+  border-color: var(--aop-hot);
+  font-weight: 700;
+}
+.aop-log .aop-log-pass {
+  color: var(--muted);
+}
+.aop-rules {
+  font-size: 14px;
+}
+.aop-rules summary {
+  cursor: pointer;
+}
+.aop-trait-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.aop-trait-list li {
+  padding: 6px 8px;
+  border-radius: 8px;
+  margin: 0;
+}
+.aop-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* --- Climate --- */
+.aop-climate {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.aop-climate-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.aop-zones {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.aop-zone {
+  display: grid;
+  grid-template-columns: 12px 74px minmax(0, 1fr) 60px;
+  grid-template-areas: "mark name loss food" ". ev ev ev";
+  align-items: center;
+  column-gap: 6px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  border: 2px solid transparent;
+  font-size: 12.5px;
+  line-height: 1.2;
+}
+.aop-zone-mark { grid-area: mark; }
+.aop-zone strong { grid-area: name; }
+.aop-zone-food {
+  grid-area: food;
+  text-align: right;
+  font-weight: 700;
+}
+.aop-zone-events {
+  grid-area: ev;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.aop-zone-events:empty {
+  display: none;
+}
+.aop-zone-cold {
+  background: #cfe6f5;
+  color: #123b57;
+}
+.aop-zone-mild {
+  background: #dcebc4;
+  color: #2b4a17;
+}
+.aop-zone-heat {
+  background: #f6d0a8;
+  color: #6b2a0c;
+}
+.aop-zone:first-child { background: #eea87a; }
+.aop-zone:last-child { background: #a9cfea; }
+.aop-zone-on {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px var(--gold);
+  font-weight: 700;
+}
+.aop-event {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.aop-event-fresh {
+  border-style: dashed;
+  opacity: 0.75;
+}
+.aop-climate-now,
+.aop-climate-note {
+  margin: 0;
+}
+.aop-climate-note {
+  font-weight: 700;
+  color: var(--aop-hot);
+}
+.aop-threat {
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--aop-hot);
+}
+.aop-weather {
+  width: 16px;
+  height: 16px;
+  padding: 1px;
+  border-radius: 50%;
+  background: #fffe;
+  vertical-align: middle;
+}
+.aop-weathers {
+  display: inline-flex;
+  gap: 1px;
+}
+.aop-sun {
+  color: #d98b0c;
+}
+.aop-snow {
+  color: #2a7bb5;
+}
+.aop-mini .aop-weather {
+  width: 11px;
+  height: 11px;
+  padding: 0;
+}
+
+/* --- Pauses: recap, extinct species, latest actions --- */
+.aop-recap {
+  background: var(--paper);
+  border: 2px solid var(--aop-hot);
+  border-radius: 12px;
+  padding: 10px 14px;
+  box-shadow: var(--shadow);
+}
+.aop-recap ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  line-height: 1.4;
+}
+.aop-recap-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 8px 16px;
+  margin-top: 6px;
+}
+.aop-recap-player {
+  border-left: 5px solid var(--pc);
+  padding-left: 8px;
+}
+.aop-recap-player ul {
+  margin-top: 2px;
+}
+.aop-recap-warn {
+  color: #8e2414;
+}
+.aop-recap-dead {
+  color: #8e2414;
+  font-weight: 700;
+}
+.aop-species.aop-ghost {
+  background: #e7e1d6;
+  border: 2px dashed #9a9387;
+  opacity: 0.85;
+}
+.aop-ghost .aop-creature {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.aop-ghost-tag {
+  align-self: center;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #8e2414;
+}
+.aop-ghost-fate {
+  font-size: 12px;
+  text-align: center;
+  color: var(--muted);
+}
+.aop-latest {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+.aop-latest span {
+  padding-left: 6px;
+  border-left: 3px solid var(--line);
+}
+.aop-latest .aop-log-plant { border-color: var(--aop-eat); }
+.aop-latest .aop-log-meat { border-color: var(--aop-carn); }
+.aop-latest .aop-log-warn { border-color: var(--aop-hot); font-weight: 700; }
