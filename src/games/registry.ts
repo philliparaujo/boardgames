@@ -2,13 +2,14 @@ import adaptOrPerish from "./adaptOrPerish";
 import beta from "./beta";
 import everdellDuo from "./everdellDuo";
 import powerGrid from "./powerGrid";
+import sushiGoParty from "./sushiGoParty";
 import texasHoldem from "./texasHoldem";
 import ticketToRide from "./ticketToRide";
 import { AnyGameDefinition } from "./types";
 
 // To add a game: create a folder under src/games/ that exports a GameDefinition,
 // then add it to this list.
-export const GAME_DEFINITIONS: AnyGameDefinition[] = [ticketToRide, powerGrid, everdellDuo, texasHoldem, adaptOrPerish, beta];
+export const GAME_DEFINITIONS: AnyGameDefinition[] = [ticketToRide, powerGrid, everdellDuo, texasHoldem, adaptOrPerish, sushiGoParty, beta];
 
 // `type` is the key stored in Firestore, so two games sharing one would mix up documents.
 assertUniqueTypes(GAME_DEFINITIONS);
