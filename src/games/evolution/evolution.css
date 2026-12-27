@@ -1,4 +1,4 @@
-/* Adapt or Perish. Everything is prefixed "aop" so it can't affect other games. */
+/* Evolution. Everything is prefixed "aop" so it can't affect other games. */
 .aop {
   --aop-sand: #ecd6a6;
   --aop-sand-deep: #e0c28a;
@@ -123,7 +123,9 @@
   min-width: 0;
 }
 .aop-player.aop-active {
-  box-shadow: 0 0 0 3px var(--pc), var(--shadow);
+  box-shadow:
+    0 0 0 3px var(--pc),
+    var(--shadow);
 }
 .aop-player > header {
   display: flex;
@@ -346,12 +348,24 @@
   .aop-side {
     display: contents;
   }
-  .aop-bar { order: 1; }
-  .aop-opponents { order: 2; }
-  .aop-middle { order: 3; }
-  .aop-me { order: 4; }
-  .aop-log { order: 5; }
-  .aop-rules { order: 6; }
+  .aop-bar {
+    order: 1;
+  }
+  .aop-opponents {
+    order: 2;
+  }
+  .aop-middle {
+    order: 3;
+  }
+  .aop-me {
+    order: 4;
+  }
+  .aop-log {
+    order: 5;
+  }
+  .aop-rules {
+    order: 6;
+  }
 }
 @media (min-width: 640px) and (max-width: 999px) {
   .aop-middle {
@@ -583,10 +597,14 @@
 }
 .aop-card-sel {
   transform: translateY(-6px);
-  box-shadow: 0 0 0 3px var(--aop-hot), 0 8px 14px #0003;
+  box-shadow:
+    0 0 0 3px var(--aop-hot),
+    0 8px 14px #0003;
 }
 .aop-card-picked {
-  box-shadow: 0 0 0 3px var(--navy), 0 4px 10px #0003;
+  box-shadow:
+    0 0 0 3px var(--navy),
+    0 4px 10px #0003;
 }
 .aop-own-food {
   align-self: center;
@@ -707,8 +725,12 @@
   font-size: 12.5px;
   line-height: 1.2;
 }
-.aop-zone-mark { grid-area: mark; }
-.aop-zone strong { grid-area: name; }
+.aop-zone-mark {
+  grid-area: mark;
+}
+.aop-zone strong {
+  grid-area: name;
+}
 .aop-zone-food {
   grid-area: food;
   text-align: right;
@@ -735,8 +757,12 @@
   background: #f6d0a8;
   color: #6b2a0c;
 }
-.aop-zone:first-child { background: #eea87a; }
-.aop-zone:last-child { background: #a9cfea; }
+.aop-zone:first-child {
+  background: #eea87a;
+}
+.aop-zone:last-child {
+  background: #a9cfea;
+}
 .aop-zone-on {
   border-color: var(--ink);
   box-shadow: 0 0 0 2px var(--gold);
@@ -859,6 +885,13 @@
   padding-left: 6px;
   border-left: 3px solid var(--line);
 }
-.aop-latest .aop-log-plant { border-color: var(--aop-eat); }
-.aop-latest .aop-log-meat { border-color: var(--aop-carn); }
-.aop-latest .aop-log-warn { border-color: var(--aop-hot); font-weight: 700; }
+.aop-latest .aop-log-plant {
+  border-color: var(--aop-eat);
+}
+.aop-latest .aop-log-meat {
+  border-color: var(--aop-carn);
+}
+.aop-latest .aop-log-warn {
+  border-color: var(--aop-hot);
+  font-weight: 700;
+}

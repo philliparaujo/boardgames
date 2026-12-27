@@ -28,7 +28,14 @@ export type TraitKey =
 // snowflakes cool it. Every card of a trait has the same icons (see TRAITS).
 export type Weather = "sun" | "snow";
 
-export type EventKey = "coldSnap" | "heatWave" | "thaw" | "desert" | "meteor" | "wildfire" | "volcano";
+export type EventKey =
+  | "coldSnap"
+  | "heatWave"
+  | "thaw"
+  | "desert"
+  | "meteor"
+  | "wildfire"
+  | "volcano";
 
 // Weather that costs Population: species whose Body Size is within `sizes` lose `loss`.
 export interface WeatherFx {
@@ -71,7 +78,13 @@ export interface Fallen {
 
 // What happened in the feeding phase, shown until everyone continues.
 export interface Recap {
-  fed: { owner: string; name: string; ate: number; lost: number; pop: number }[]; // survivors
+  fed: {
+    owner: string;
+    name: string;
+    ate: number;
+    lost: number;
+    pop: number;
+  }[]; // survivors
   banked: Record<string, number>; // food each player put behind their screen this round
 }
 
@@ -128,7 +141,7 @@ export interface ScoreRow {
   rank: number;
 }
 
-// Everything stored in GameDoc.state for an Adapt or Perish game.
+// Everything stored in GameDoc.state for an Evolution game.
 export interface AopState {
   order: string[]; // player ids in seat order (clockwise)
   players: Record<string, PlayerState>;
@@ -176,7 +189,13 @@ export type AopAction =
   | { type: "donePlaying" }
   | { type: "eat"; species: number }
   | { type: "intel"; species: number; card: number }
-  | { type: "attack"; species: number; prey: number; cards: number[]; ignoreHorns?: boolean }
+  | {
+      type: "attack";
+      species: number;
+      prey: number;
+      cards: number[];
+      ignoreHorns?: boolean;
+    }
   | { type: "pass" }
   | { type: "continue" };
 

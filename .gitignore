@@ -5,4 +5,4 @@ build
 .env.*.local
 
 # Card art cut from the published game; kept local only
-public/adaptOrPerish/cards/*.jpg
+public/evolution/cards/*.jpg
