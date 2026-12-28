@@ -213,6 +213,31 @@ export async function listGames({ includeStale = false } = {}): Promise<GameReco
     .filter((g) => includeStale || !isStale(g, now));
 }
 
+// Live version of listGames: calls `onChange` with the most recent games, stale ones
+// included, now and whenever one of them changes. Returns an unsubscribe function.
+export function subscribeGames(
+  onChange: (games: GameRecord[]) => void,
+  onError?: (error: Error) => void,
+): () => void {
+  let unsubscribe: (() => void) | null = null;
+  let cancelled = false;
+  const fail = (error: unknown) => {
+    if (!cancelled) onError?.(friendlyError(error));
+  };
+  ensureSignedIn().then(() => {
+    if (cancelled) return;
+    unsubscribe = onSnapshot(
+      query(collection(db, COLLECTION), orderBy("createdAt", "desc"), limit(LIST_LIMIT)),
+      (snapshot) => onChange(snapshot.docs.map((d) => ({ ...(d.data() as GameDoc), id: d.id }))),
+      fail,
+    );
+  }, fail);
+  return () => {
+    cancelled = true;
+    unsubscribe?.();
+  };
+}
+
 // Live updates for one game. Calls `onChange` with null if the game doesn't exist,
 // and `onError` if the listener fails (it stops after an error).
 // Returns an unsubscribe function.

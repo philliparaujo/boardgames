@@ -1,7 +1,7 @@
 // Card catalogue, menu presets and display data for Sushi Go Party!.
-// Counts and card text come from the rulebook. Where the rulebook doesn't say (the nigiri and
-// onigiri splits, the maki icon counts, the fruit pairs and card background colours), the values
-// here are assumptions and are marked ASSUMED below. Check them against the physical cards.
+// Counts and card text come from the rulebook and a count of the cards in the box. Where neither
+// says (the fruit pairs and card background colours), the values here are assumptions and are
+// marked ASSUMED below. Check them against the physical cards.
 
 export const KINDS = [
   "nigiri",
@@ -62,12 +62,12 @@ export const COPIES: Partial<Record<Kind, number>> = {
   fruit: 15,
 };
 
-// ASSUMED: the rulebook gives 12 nigiri without splitting them by type.
 export const NIGIRI_TYPES = ["egg", "salmon", "squid"] as const;
-export const NIGIRI_COPIES = 4; // of each type
+// How many of each type are among the 12 nigiri.
+export const NIGIRI_COPIES: Record<(typeof NIGIRI_TYPES)[number], number> = { egg: 4, salmon: 5, squid: 3 };
 export const NIGIRI_VALUE: Record<string, number> = { egg: 1, salmon: 2, squid: 3 };
 
-// ASSUMED: each onigiri shape appears twice (8 onigiri).
+// Each onigiri shape appears twice (8 onigiri).
 export const ONIGIRI_SHAPES = ["circle", "triangle", "square", "rectangle"] as const;
 
 export const FRUITS = ["watermelon", "orange", "pineapple"] as const;
@@ -89,8 +89,13 @@ export const fruitsOf = (v?: string): string[] => (v ? v.split("+") : []);
 // The distinct fruit cards, for asking with a spoon.
 export const FRUIT_PAIRS: string[] = Array.from(new Set(FRUIT_CARDS));
 
-// ASSUMED: maki icons per card. Temaki shows none.
-export const ROLL_ICONS: Partial<Record<Kind, number>> = { maki: 3, uramaki: 5 };
+// Icons on the roll cards. Each is a card's `v`, so a card shows how many it has. Temaki shows none.
+export const ROLL_ICONS: Partial<Record<Kind, string[]>> = { maki: ["1", "2", "3"], uramaki: ["3", "4", "5"] };
+// How many cards have each number of icons, in the order above (12 of each roll).
+export const ROLL_COPIES: Partial<Record<Kind, number[]>> = { maki: [4, 5, 3], uramaki: [4, 4, 4] };
+// Cards dealt before there was a mix have no number of their own.
+const OLD_ICONS: Partial<Record<Kind, number>> = { maki: 3, uramaki: 5 };
+export const iconsOf = (kind: Kind, v?: string): number => (ROLL_ICONS[kind] ? Number(v) || (OLD_ICONS[kind] ?? 0) : 0);
 
 // Background colours, used by Tea and Soy Sauce. ASSUMED: approximated from the card art.
 export const COLOR: Record<Kind, string> = {
@@ -148,9 +153,9 @@ export const NAME: Record<Kind, string> = {
 // Short card text for the UI (the rulebook's card guide, condensed).
 export const TEXT: Record<Kind, string> = {
   nigiri: "Egg 1, salmon 2, squid 3. Triple value on wasabi.",
-  maki: "Most icons 6, second 3 (6–8 players: 6/4/2).",
+  maki: "1 to 3 icons a card. Most icons 6, second 3 (6–8 players: 6/4/2).",
   temaki: "Most 4; fewest −4 (no penalty with 2 players).",
-  uramaki: "First to 10 icons scores 8, then 5, then 2.",
+  uramaki: "3 to 5 icons a card. First to 10 icons scores 8, then 5, then 2.",
   tempura: "Each pair scores 5.",
   sashimi: "Each set of three scores 10.",
   dumpling: "1 → 1, 2 → 3, 3 → 6, 4 → 10, 5+ → 15.",
@@ -177,7 +182,7 @@ export const TAG: Record<Kind, string> = {
   nigiri: "",
   maki: "Most 6 / 3",
   temaki: "Most 4 · least −4",
-  uramaki: "First to 10: 8 / 5 / 2",
+  uramaki: "First to 10: 8/5/2",
   tempura: "×2 = 5",
   sashimi: "×3 = 10",
   dumpling: "1 3 6 10 15",
@@ -185,7 +190,7 @@ export const TAG: Record<Kind, string> = {
   tofu: "×1 = 2 · ×2 = 6 · ×3+ = 0",
   onigiri: "Unique: 1 4 9 16",
   edamame: "1 per opponent with edamame",
-  miso: "3 · discard if others played",
+  miso: "Discard if others played",
   chopsticks: "Swap for 2",
   soy: "Most colours: 4",
   tea: "1 per card in biggest set",
@@ -286,6 +291,28 @@ export const PRESETS: MenuPreset[] = [
   },
 ];
 
+// What every menu is made of, besides nigiri (rulebook p.3): how many of each category.
+export const MENU_SHAPE: { category: Category; count: number; kinds: Kind[] }[] = [
+  { category: "rolls", count: 1, kinds: ROLL_KINDS },
+  { category: "appetizer", count: 3, kinds: APPETIZER_KINDS },
+  { category: "special", count: 2, kinds: SPECIAL_KINDS },
+  { category: "dessert", count: 1, kinds: DESSERT_KINDS },
+];
+export const CUSTOM_MENU = "custom";
+
+// A menu the host put together. Throws unless it has exactly the cards a menu needs, so it
+// plays by the same rules as the printed menus.
+export function customMenu(cards: unknown): MenuPreset {
+  if (!Array.isArray(cards)) throw new Error("Choose the cards for your menu");
+  const chosen = MENU_SHAPE.flatMap(({ category, count, kinds }) => {
+    const found = kinds.filter((k) => cards.includes(k));
+    if (found.length !== count) throw new Error(`Your menu needs ${count} ${category.replace(/s$/, "")} card${count > 1 ? "s" : ""}`);
+    return found;
+  });
+  if (cards.length !== chosen.length) throw new Error("Your menu has a card that doesn't belong in it");
+  return { id: CUSTOM_MENU, name: "Custom menu", summary: "", cards: chosen };
+}
+
 // Returns why a menu can't be played with this many players, or null if it can.
 export function menuProblem(preset: MenuPreset, players: number): string | null {
   if (players >= 7 && preset.cards.some((k) => k === "menu" || k === "specialOrder")) {
@@ -315,6 +342,8 @@ const capitalise = (v: string) => v.charAt(0).toUpperCase() + v.slice(1);
 // Variant names, e.g. "Salmon nigiri". Kinds without a variant use their plain name.
 const VARIANT_LABEL: Partial<Record<Kind, (v: string) => string>> = {
   nigiri: (v) => `${capitalise(v)} nigiri`,
+  maki: (v) => `${NAME.maki} \u00d7${v}`,
+  uramaki: (v) => `${NAME.uramaki} \u00d7${v}`,
   onigiri: (v) => `${capitalise(v)} onigiri`,
   fruit: (v) => {
     const [a, b] = fruitsOf(v);

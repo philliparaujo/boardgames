@@ -1,6 +1,6 @@
 import { CSSProperties, ReactNode } from "react";
 import { CardBackArt, FoodArt } from "./art";
-import { Category, CATEGORY, COLOR, fruitsOf, Kind, label, NAME, NIGIRI_VALUE, ROLL_ICONS, TAG, TEXT } from "./data";
+import { CATEGORY, Category, COLOR, Kind, label, iconsOf, NAME, NIGIRI_VALUE, ROLL_ICONS, TAG, TEXT } from "./data";
 
 // Card background colours (see COLOR in data.ts).
 const BG: Record<string, string> = {
@@ -39,29 +39,22 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   dessert: "Dessert",
 };
 
-// The banner text: the card's scoring, or a nigiri's value.
-export function tagOf(kind: Kind, v?: string): string {
-  if (kind === "nigiri") return String(NIGIRI_VALUE[v ?? "egg"] ?? "");
-  return TAG[kind];
-}
-
 const vars = (kind: Kind): CSSProperties => ({ "--sgp-bg": bgOf(kind), "--sgp-ink": inkOf(kind) }) as CSSProperties;
 
-// The number in the header's corner: a roll's icon count or a nigiri's value.
+// The number in the header's corner: a roll's icon count, or what a nigiri or miso soup is worth.
 function countOf(kind: Kind, v?: string): string | undefined {
-  if (kind === "maki" || kind === "uramaki") return `\u00d7${ROLL_ICONS[kind]}`;
+  if (ROLL_ICONS[kind]) return `\u00d7${iconsOf(kind, v)}`;
+  if (kind === "miso") return "3";
   if (kind === "nigiri") return String(NIGIRI_VALUE[v ?? "egg"] ?? "");
   return undefined;
 }
 
-// One card, used everywhere: in a hand, on the table, in a menu draw and in pickers.
-// Its header strip (icons, name, count, badge) stays visible when cards are stacked in a column.
+// One card, in your hand or in a menu draw. Its text scales with its width.
 export function Card({
   kind,
   v,
   selected = false,
   dim = false,
-  copy = false,
   badge,
   onClick,
 }: {
@@ -69,28 +62,26 @@ export function Card({
   v?: string;
   selected?: boolean;
   dim?: boolean;
-  copy?: boolean;
   badge?: ReactNode;
   onClick?: () => void;
 }) {
-  const className = `sgp-card${selected ? " is-selected" : ""}${dim ? " is-dim" : ""}${copy ? " is-copy" : ""}`;
-  const title = `${label(kind, v)}${copy ? " (special order copy)" : ""}: ${TEXT[kind]}`;
-  const icons = kind === "fruit" ? fruitsOf(v) : [v];
+  const className = `sgp-card${selected ? " is-selected" : ""}${dim ? " is-dim" : ""}`;
+  const title = `${label(kind, v)}: ${TEXT[kind]}`;
   const count = countOf(kind, v);
-  const tag = kind === "nigiri" ? "Wasabi \u00d73" : TAG[kind];
+  // A roll's number is in its corner, so its name doesn't repeat it.
+  const name = ROLL_ICONS[kind] ? NAME[kind] : label(kind, v);
   const body = (
     <>
       <span className="sgp-card-head">
-        {icons.map((iv, i) => (
-          <FoodArt key={i} kind={kind} v={iv} className="sgp-card-icon" />
-        ))}
-        <span className="sgp-card-name">{kind === "fruit" ? NAME.fruit : label(kind, v)}</span>
+        <span className={`sgp-card-name${name.length > 17 ? " is-long" : ""}`}>{name}</span>
         {count && <span className="sgp-card-count">{count}</span>}
-        {copy && <span className="sgp-card-copy">copy</span>}
-        {badge && <span className="sgp-card-badge">{badge}</span>}
       </span>
+      {badge && <span className="sgp-card-badge">{badge}</span>}
       <FoodArt kind={kind} v={v} className="sgp-card-art" />
-      <span className="sgp-card-banner">{tag}</span>
+      <span className="sgp-card-banner">
+        {CATEGORY[kind] === "dessert" && <strong>At game end:</strong>}
+        {TAG[kind]}
+      </span>
     </>
   );
   if (onClick) {
@@ -107,30 +98,11 @@ export function Card({
   );
 }
 
-// Kept as a name for table cards; it is the same card.
-export const MiniCard = Card;
-
 export function CardBack({ size = "card", badge, title }: { size?: "card" | "tiny"; badge?: ReactNode; title?: string }) {
   return (
     <div className={`sgp-back sgp-back-${size}`} title={title}>
       <CardBackArt />
       {badge !== undefined && <span className="sgp-mini-badge">{badge}</span>}
-    </div>
-  );
-}
-
-// A menu tile from the board: category header, the card's art, name and scoring.
-export function MenuTile({ kind, compact = false }: { kind: Kind; compact?: boolean }) {
-  const cat = CATEGORY[kind];
-  const scoring = kind === "nigiri" ? "Egg 1 · Salmon 2 · Squid 3" : TAG[kind];
-  return (
-    <div className={`sgp-tile${compact ? " is-compact" : ""}`} title={TEXT[kind]}>
-      <span className={`sgp-tile-head sgp-cat-${cat}`}>{CATEGORY_LABEL[cat]}</span>
-      <span className="sgp-tile-body" style={vars(kind)}>
-        <FoodArt kind={kind} v={kind === "nigiri" ? "salmon" : undefined} className="sgp-tile-art" />
-        <span className="sgp-tile-name">{NAME[kind]}</span>
-        {!compact && <span className="sgp-tile-text">{scoring}</span>}
-      </span>
     </div>
   );
 }

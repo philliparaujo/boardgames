@@ -1,9 +1,10 @@
-// Side-panel pieces of the Ticket to Ride view: cards, ticket lists, players, results.
-import { PointerEvent } from "react";
-import { ROUTES } from "./map/europe";
+// Pieces of the Ticket to Ride view: cards, tickets, the player strip and final tickets.
+import { PointerEvent, ReactNode } from "react";
+import { ROUTES, cityLabel } from "./map/europe";
 import { TICKETS } from "./map/tickets";
 import { cardLabel } from "./deck";
 import { CARD_ORDER, countOf } from "./payment";
+import { STATIONS_PER_PLAYER } from "./rules";
 import * as scoring from "./scoring";
 import { routePoints } from "./scoring";
 import { PLAYER_COLORS, ROUTE_FILL } from "./TicketToRideBoard";
@@ -11,7 +12,7 @@ import { CardColor, TicketOffer, TTRState } from "./types";
 
 export function cardBackground(c: CardColor): string {
   return c === "loco"
-    ? "linear-gradient(135deg, #ef5350 0%, #ffb300 25%, #43a047 50%, #1e88e5 75%, #8e24aa 100%)"
+    ? "linear-gradient(120deg, #d8342c 0%, #f08a1c 22%, #f4cf2e 40%, #3f9a4a 60%, #2a7fd0 80%, #8e44ad 100%)"
     : ROUTE_FILL[c];
 }
 
@@ -25,42 +26,53 @@ export function playerColor(state: TTRState, playerId: string): string {
   return i === -1 ? "#999" : PLAYER_COLORS[i % PLAYER_COLORS.length];
 }
 
-// A train card face: the card color with its name on a light label (readable on every color).
-export function CardFace({
-  card,
-  count,
-  size = "md",
-}: {
-  card: CardColor;
-  count?: number;
-  size?: "sm" | "md";
-}) {
+// A train card: its colour and a wagon.
+export function CardFace({ card }: { card: CardColor }) {
   return (
-    <span
-      className={`ttr-cardface ttr-cardface-${size}${card === "white" ? " ttr-cardface-white" : ""}`}
-      style={{ background: cardBackground(card) }}
-      title={count !== undefined ? `${count} ${cardName(card)}` : cardName(card)}
-    >
-      {count !== undefined && <span className="ttr-cardface-count">{count}</span>}
-      <span className="ttr-cardface-name">{cardName(card)}</span>
+    <span className="ttr-cardface" style={{ background: cardBackground(card) }} title={cardName(card)}>
+      <svg viewBox="0 0 36 14" className="ttr-cardface-car" aria-hidden="true">
+        <path d="M3 1H33V9H3Z" fill="rgba(20,14,8,.55)" />
+        <path d="M6 3H11V6H6ZM13.5 3H18.5V6H13.5ZM21 3H26V6H21Z" fill="rgba(255,255,255,.75)" />
+        <circle cx="9" cy="10.5" r="2.6" fill="rgba(20,14,8,.8)" />
+        <circle cx="27" cy="10.5" r="2.6" fill="rgba(20,14,8,.8)" />
+      </svg>
     </span>
   );
 }
 
-// The player's hand: one card per color held, with a count badge.
-export function Hand({ hand }: { hand: CardColor[] }) {
-  if (hand.length === 0) return <p className="ttr-muted">No cards yet.</p>;
+// The player's hand: one card per color held, with how many. `using` lifts the cards the
+// move being planned would spend, and `drawn` marks the cards you just drew.
+export function Hand({ hand, using = [], drawn = [] }: { hand: CardColor[]; using?: CardColor[]; drawn?: CardColor[] }) {
+  if (hand.length === 0) return <p className="ttr-note">No cards in hand.</p>;
   return (
-    <div className="ttr-hand" aria-label="Cards in hand">
+    <ul className="ttr-hand" aria-label="Cards in hand">
       {CARD_ORDER.map((c) => {
         const n = countOf(hand, c);
-        return n > 0 ? <CardFace key={c} card={c} count={n} size="sm" /> : null;
+        const spend = countOf(using, c);
+        const fresh = Math.min(n, countOf(drawn, c));
+        if (n === 0) return null;
+        return (
+          <li
+            key={c}
+            className={`ttr-held${spend ? " is-used" : ""}`}
+            style={{ background: cardBackground(c) }}
+            title={`${n} ${cardLabel(c)}${fresh ? `, ${fresh} just drawn` : ""}`}
+            aria-label={`${n} ${cardLabel(c)}${spend ? `, spending ${spend}` : ""}`}
+          >
+            {fresh > 0 && (
+              <em key={fresh} aria-hidden="true">
+                +{fresh}
+              </em>
+            )}
+            <b>{n}</b>
+          </li>
+        );
       })}
-    </div>
+    </ul>
   );
 }
 
-// A row of small card faces showing a payment.
+// Small swatches showing a payment: "3 blue  1 rainbow".
 export function PaymentPreview({ payment }: { payment: CardColor[] }) {
   return (
     <span className="ttr-pay">
@@ -68,13 +80,17 @@ export function PaymentPreview({ payment }: { payment: CardColor[] }) {
         const n = countOf(payment, c);
         return n > 0 ? (
           <span key={c} className="ttr-pay-item">
-            <span className="ttr-pay-swatch" style={{ background: cardBackground(c) }} />
+            <Swatch card={c} />
             {n} {cardLabel(c)}
           </span>
         ) : null;
       })}
     </span>
   );
+}
+
+export function Swatch({ card }: { card: CardColor }) {
+  return <i className="ttr-swatch" style={{ background: cardBackground(card) }} />;
 }
 
 // Hover (mouse) or focus (keyboard) highlights a ticket's cities; a tap toggles it on touch.
@@ -124,18 +140,7 @@ function focusProps(playerId: string, focus: PlayerFocus | undefined) {
   };
 }
 
-function TicketLabel({ id, done }: { id: number; done?: boolean }) {
-  const t = TICKETS[id];
-  if (!t) return null;
-  return (
-    <>
-      <span className="ttr-ticket-cities">
-        {t.from} – {t.to}
-      </span>
-      <span className={`ttr-points${done ? " ttr-points-done" : ""}`}>{t.points}</span>
-    </>
-  );
-}
+const ticketName = (id: number) => `${cityLabel(TICKETS[id].from)} – ${cityLabel(TICKETS[id].to)}`;
 
 export function TicketOfferPanel({
   offer,
@@ -144,7 +149,6 @@ export function TicketOfferPanel({
   onKeep,
   busy,
   hover,
-  className,
 }: {
   offer: TicketOffer;
   keepIds: number[];
@@ -152,40 +156,41 @@ export function TicketOfferPanel({
   onKeep: () => void;
   busy: boolean;
   hover: TicketHover;
-  className?: string;
 }) {
   const short = keepIds.length < offer.min;
   return (
-    <section className={`ttr-card ttr-offer ${className ?? ""}`} aria-label="Ticket choice">
-      <h3>Choose your destination tickets</h3>
+    <section className="ttr-panel ttr-offer" aria-label="Ticket choice">
+      <h3>Which tickets will you keep?</h3>
       <p className="ttr-note">
-        Keep at least {offer.min}. Completed tickets score their points; unfinished ones are
-        subtracted. Hover or tap a ticket to see it on the map.
+        Connect both cities to earn the points. Miss, and you lose them. Their cities are starred.
       </p>
       <ul className="ttr-tickets">
-        {offer.ids.map((id) => (
-          <li
-            key={id}
-            className={`ttr-ticket${keepIds.includes(id) ? " ttr-ticket-kept" : ""}`}
-            {...hoverProps(id, hover)}
-          >
-            <label>
-              <input type="checkbox" checked={keepIds.includes(id)} onChange={() => onToggle(id)} />
-              <TicketLabel id={id} />
-            </label>
-          </li>
-        ))}
+        {offer.ids
+          .filter((id) => TICKETS[id])
+          .map((id) => {
+            const on = keepIds.includes(id);
+            return (
+              <li key={id} className={`ttr-ticket is-choice${on ? " is-kept" : ""}`} {...hoverProps(id, hover)}>
+                <label>
+                  <input type="checkbox" checked={on} onChange={() => onToggle(id)} />
+                  <span>{ticketName(id)}</span>
+                  <b>{TICKETS[id].points}</b>
+                </label>
+              </li>
+            );
+          })}
       </ul>
-      <button className="ttr-btn ttr-btn-primary ttr-btn-block" disabled={busy || short} onClick={onKeep}>
-        Keep {keepIds.length} ticket{keepIds.length === 1 ? "" : "s"}
+      <button className="btn btn-primary ttr-wide" disabled={busy || short} onClick={onKeep}>
+        {short
+          ? `Choose at least ${offer.min}`
+          : `Keep ${keepIds.length} ticket${keepIds.length === 1 ? "" : "s"}`}
       </button>
-      {short && <p className="ttr-reason">Select at least {offer.min} to continue.</p>}
     </section>
   );
 }
 
 // Tickets the player has completed so far, counting routes their stations could borrow.
-function completedTickets(state: TTRState, playerId: string): Set<number> {
+export function completedTickets(state: TTRState, playerId: string): Set<number> {
   try {
     if (typeof scoring.scoreTickets === "function") {
       return new Set(scoring.scoreTickets(state, playerId)?.completedIds ?? []);
@@ -202,51 +207,53 @@ function completedTickets(state: TTRState, playerId: string): Set<number> {
   );
 }
 
-// The player's kept tickets, with completed ones checked off.
+// Kept tickets, unfinished ones first, with completed ones checked off.
 export function TicketList({
-  state,
-  playerId,
+  ids,
+  completed,
   hover,
+  final = false,
 }: {
-  state: TTRState;
-  playerId: string;
+  ids: number[];
+  completed: Set<number>;
   hover: TicketHover;
+  final?: boolean; // the game is over, so unfinished tickets count against you
 }) {
-  const ids = state.tickets[playerId] ?? [];
-  if (ids.length === 0) return <p className="ttr-muted">No tickets yet.</p>;
-  const completed = completedTickets(state, playerId);
-  const done = (id: number) => completed.has(id);
-  const sorted = [...ids].sort((a, b) => Number(done(a)) - Number(done(b)));
-  const doneCount = ids.filter(done).length;
+  const sorted = ids.filter((id) => TICKETS[id]).sort((a, b) => Number(completed.has(a)) - Number(completed.has(b)));
   return (
-    <>
-      <p className="ttr-note">
-        {doneCount} of {ids.length} completed
-      </p>
-      <ul className="ttr-tickets">
-        {sorted.map((id) => {
-          const complete = done(id);
-          return (
-            <li
-              key={id}
-              tabIndex={0}
-              className={`ttr-ticket${complete ? " ttr-ticket-done" : ""}`}
-              aria-label={`${TICKETS[id]?.from} to ${TICKETS[id]?.to}, ${TICKETS[id]?.points} points, ${complete ? "completed" : "not completed"}`}
-              {...hoverProps(id, hover)}
-            >
-              <span className="ttr-ticket-mark" aria-hidden="true">
-                {complete ? "✓" : ""}
-              </span>
-              <TicketLabel id={id} done={complete} />
-            </li>
-          );
-        })}
-      </ul>
-    </>
+    <ul className="ttr-tickets">
+      {sorted.map((id) => {
+        const done = completed.has(id);
+        return (
+          <li
+            key={id}
+            tabIndex={0}
+            className={`ttr-ticket${done ? " is-done" : ""}`}
+            aria-label={`${ticketName(id)}, ${TICKETS[id].points} points, ${done ? "connected" : "not connected"}`}
+            {...hoverProps(id, hover)}
+          >
+            <span>{ticketName(id)}</span>
+            {done && <em aria-hidden="true">✓</em>}
+            <b>
+              {final && !done && "−"}
+              {TICKETS[id].points}
+            </b>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
-export function PlayersTable({
+const Icon = ({ children, label }: { children: ReactNode; label: string }) => (
+  <svg viewBox="0 0 16 16" width="16" height="16" role="img" aria-label={label}>
+    <title>{label}</title>
+    {children}
+  </svg>
+);
+
+// Everyone at a glance, in turn order. Hover or tap one to see their trains on the map.
+export function PlayerStrip({
   state,
   playerId,
   nameOf,
@@ -255,172 +262,86 @@ export function PlayersTable({
   state: TTRState;
   playerId: string;
   nameOf: (id: string | null) => string;
-  focus?: PlayerFocus;
+  focus: PlayerFocus;
 }) {
-  const current = state.phase === "playing" ? state.order[state.current] : null;
+  const waitingOn = (pid: string) =>
+    state.phase === "setup" ? !!state.offers[pid] : state.phase === "playing" && state.order[state.current] === pid;
   return (
-    <table className="ttr-players">
-      <thead>
-        <tr>
-          <th style={{ textAlign: "left" }}>Player</th>
-          <th title="Points from claimed routes">Pts</th>
-          <th title="Trains left">Trains</th>
-          <th title="Cards in hand">Cards</th>
-          <th title="Destination tickets">Tkts</th>
-        </tr>
-      </thead>
-      <tbody>
-        {state.order.map((pid) => {
-          const pts = ROUTES.filter((r) => state.owners[r.id] === pid).reduce(
-            (n, r) => n + routePoints(r.length),
-            0,
-          );
-          const isCurrent = pid === current;
-          const trains = state.trains[pid] ?? 0;
-          return (
-            <tr
-              key={pid}
-              className={
-                [isCurrent && "ttr-player-current", focus?.active === pid && "ttr-player-focus"]
-                  .filter(Boolean)
-                  .join(" ") || undefined
-              }
-              title="Hover to highlight this player's trains on the map"
-              {...focusProps(pid, focus)}
-            >
-              <td>
-                <span className="ttr-player-name">
-                  <span className="ttr-dot" style={{ background: playerColor(state, pid) }} />
-                  <span>
-                    {nameOf(pid)}
-                    {pid === playerId && <span className="ttr-you"> (you)</span>}
-                  </span>
-                  {isCurrent && (
-                    <span className="ttr-turn-tag" aria-label="current turn">
-                      turn
-                    </span>
-                  )}
-                </span>
-              </td>
-              <td>{pts}</td>
-              <td className={trains <= 5 ? "ttr-low" : undefined}>{trains}</td>
-              <td>{state.hands[pid]?.length ?? 0}</td>
-              <td>{state.tickets[pid]?.length ?? 0}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <ol className="ttr-players" aria-label="Players">
+      {state.order.map((pid) => {
+        const pts = ROUTES.filter((r) => state.owners[r.id] === pid).reduce((n, r) => n + routePoints(r.length), 0);
+        const acting = waitingOn(pid);
+        const trains = state.trains[pid] ?? 0;
+        return (
+          <li
+            key={pid}
+            className={`ttr-player${acting ? " is-acting" : ""}${focus.active === pid ? " is-focus" : ""}`}
+            style={{ ["--pc" as string]: playerColor(state, pid) }}
+            {...focusProps(pid, focus)}
+          >
+            <span className="ttr-player-name">
+              <strong>{pid === playerId ? `${nameOf(pid)} (you)` : nameOf(pid)}</strong>
+              <b title={state.results ? "Final score" : "Points from routes so far"}>
+                {state.results?.[pid]?.total ?? pts}
+              </b>
+            </span>
+            <span className="ttr-player-stats">
+              <span className={trains <= 5 ? "is-low" : undefined}>
+                <Icon label="Trains left">
+                  <path d="M1 3h14v7.5H1Z" fill="currentColor" />
+                  <circle cx="4.5" cy="12" r="2" fill="currentColor" />
+                  <circle cx="11.5" cy="12" r="2" fill="currentColor" />
+                </Icon>
+                {trains}
+              </span>
+              <span>
+                <Icon label="Cards in hand">
+                  <path d="M3 1.5h7v11H3Z" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                  <path d="M12 4.5h1.5v10H6V14" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                </Icon>
+                {state.hands[pid]?.length ?? 0}
+              </span>
+              <span>
+                <Icon label="Tickets">
+                  <path d="M1 4h14v2.5a1.7 1.7 0 0 0 0 3V12H1V9.5a1.7 1.7 0 0 0 0-3Z" fill="currentColor" />
+                </Icon>
+                {state.tickets[pid]?.length ?? 0}
+              </span>
+              <span>
+                <Icon label="Stations left">
+                  <path d="M8 1.5 14.5 7V14H1.5V7Z" fill="currentColor" />
+                </Icon>
+                {STATIONS_PER_PLAYER - Object.values(state.stations).filter((o) => o === pid).length}
+              </span>
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
-// Final scores, best first, with the winner(s) marked.
-export function Results({
+// Everyone's tickets once the game is over, best score first.
+export function FinalTickets({
   state,
   nameOf,
-  focus,
   hover,
 }: {
   state: TTRState;
   nameOf: (id: string | null) => string;
-  focus?: PlayerFocus;
   hover: TicketHover;
 }) {
   const results = state.results ?? {};
-  const rows = state.order
-    .filter((pid) => results[pid])
-    .sort((a, b) => results[b].total - results[a].total);
-  const best = rows.length ? results[rows[0]].total : 0;
-  const isWinner = (pid: string) => {
-    const w = (results[pid] as { winner?: boolean }).winner;
-    return typeof w === "boolean" ? w : results[pid].total === best;
-  };
-  // Optional score parts (older saved games may not have them).
-  const extra = (pid: string, key: string) =>
-    (results[pid] as unknown as Record<string, unknown>)[key];
-  const hasStations = rows.some((pid) => typeof extra(pid, "stationPoints") === "number");
+  const rows = state.order.filter((pid) => results[pid]).sort((a, b) => results[b].total - results[a].total);
   return (
-    <section className="ttr-card ttr-results" aria-label="Final scores">
-      <h3>Final scores</h3>
-      <table className="ttr-players ttr-results-table">
-        <thead>
-          <tr>
-            <th style={{ textAlign: "left" }}>Player</th>
-            <th title="Route points">Routes</th>
-            <th title="Ticket points">Tickets</th>
-            {hasStations && <th title="Unused station points">Stns</th>}
-            <th title="Longest continuous route">Long</th>
-            <th>Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((pid) => {
-            const r = results[pid];
-            const winner = isWinner(pid);
-            const done = extra(pid, "ticketsCompleted");
-            const failed = extra(pid, "ticketsFailed");
-            return (
-              <tr
-                key={pid}
-                className={
-                  [winner && "ttr-winner", focus?.active === pid && "ttr-player-focus"]
-                    .filter(Boolean)
-                    .join(" ") || undefined
-                }
-                {...focusProps(pid, focus)}
-              >
-                <td>
-                  <span className="ttr-player-name">
-                    <span className="ttr-dot" style={{ background: playerColor(state, pid) }} />
-                    {winner && <span aria-label="winner">🏆</span>}
-                    {nameOf(pid)}
-                  </span>
-                </td>
-                <td>{r.routePoints}</td>
-                <td
-                  title={
-                    typeof done === "number" ? `${done} completed, ${Number(failed ?? 0)} failed` : undefined
-                  }
-                >
-                  {r.ticketPoints > 0 ? `+${r.ticketPoints}` : r.ticketPoints}
-                  {typeof done === "number" && (
-                    <span className="ttr-ticket-count">
-                      {" "}
-                      {done}✓{Number(failed ?? 0) > 0 && ` ${Number(failed)}✗`}
-                    </span>
-                  )}
-                </td>
-                {hasStations && <td>{String(extra(pid, "stationPoints") ?? 0)}</td>}
-                <td title={r.longestBonus ? "Longest route bonus +10" : undefined}>
-                  {r.longestRoute}
-                  {r.longestBonus && " ★"}
-                </td>
-                <td>
-                  <strong>{r.total}</strong>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      <p className="ttr-note" style={{ marginTop: 6 }}>
-        ★ longest continuous route (+10).{hasStations && " Unused stations score 4 each."} ✓/✗
-        completed and failed tickets. Hover a player to see their trains.
-      </p>
-
-      <h4>Everyone's tickets</h4>
+    <div className="ttr-final">
       {rows.map((pid) => (
-        <details key={pid} className="ttr-player-tickets">
-          <summary {...focusProps(pid, focus)} tabIndex={undefined}>
-            <span className="ttr-player-name">
-              <span className="ttr-dot" style={{ background: playerColor(state, pid) }} />
-              {nameOf(pid)}
-            </span>
-          </summary>
-          <TicketList state={state} playerId={pid} hover={hover} />
-        </details>
+        <section key={pid} style={{ ["--pc" as string]: playerColor(state, pid) }}>
+          <h3>{nameOf(pid)}'s tickets</h3>
+          <TicketList ids={state.tickets[pid] ?? []} completed={completedTickets(state, pid)} hover={hover} final />
+        </section>
       ))}
-    </section>
+    </div>
   );
 }
 

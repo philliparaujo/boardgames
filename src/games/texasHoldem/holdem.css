@@ -1,58 +1,115 @@
-/* Texas Hold'em. Everything is prefixed "holdem" so it can't affect other games. */
+/* Texas Hold'em: a dim card room with a lit table. Everything is prefixed "holdem" so it can't
+   affect other games. */
+.theme-texasHoldem {
+  --bg: #1c1730;
+  --paper: #2b2446;
+  --cream: #3a3259;
+  --ink: #f8f3e8;
+  --muted: #c3bad9;
+  --line: #433a66;
+  --line-strong: #6e639b;
+  --accent: #f0b93a;
+  --accent-dark: #ffd069;
+  --accent-ink: #2a1c00;
+  --sun: #ffd15c;
+  --sun-ink: #2a1c00;
+  --danger: #ff9d9d;
+  --focus: #ffffff;
+  --font-display: "Oswald", "Barlow Condensed", system-ui, sans-serif;
+  --font-body: "Barlow", "Segoe UI", system-ui, sans-serif;
+  --moments-top: 12px;
+  background: radial-gradient(circle at 38% 40%, #43356e, #1c1730 70%) fixed;
+  font-size: 15.5px;
+}
+.theme-texasHoldem .field {
+  color: #1b1f3b;
+}
+
 .holdem {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
-  align-items: stretch;
-  gap: 12px;
+  flex-direction: column;
+}
+/* Wide: the table across the whole page, with your hand and actions right under it. */
+@media (min-width: 900px) {
+  .holdem {
+    height: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas: "table" "dock";
+  }
 }
 
 /* The table area. It's a size container so the stage inside can fit both its width and height. */
 .holdem-table {
+  grid-area: table;
   position: relative;
-  flex: 3 1 560px;
   min-width: 0;
-  min-height: 440px;
-  height: clamp(440px, 56vw, 82vh);
-  margin: 0;
+  min-height: 0;
+  padding: 4px;
   container-type: size;
   display: flex;
   align-items: center;
   justify-content: center;
 }
-
-.holdem-side {
-  flex: 1 1 260px;
-  max-width: 340px;
-  min-width: 0;
+@media (min-width: 701px) and (max-width: 899px) {
+  .holdem-table {
+    height: 66vw;
+  }
+}
+.holdem-info {
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  z-index: 3;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  line-height: 1.25;
 }
-
-.holdem .holdem-panel {
-  margin: 0;
-  padding: 10px 12px;
-}
-
-.holdem-panel h3 {
-  margin: 0 0 6px;
-  font-size: 16px;
+.holdem-info strong {
   font-family: var(--font-display);
-  color: var(--navy);
+  font-size: 22px;
+  font-weight: 600;
 }
-
-/* On wide screens the page doesn't scroll: the table fills the row's height and the side column scrolls. */
-@media (min-width: 1000px) {
-  .holdem {
-    height: 100%;
-    flex-wrap: nowrap;
-  }
-  .holdem-table {
-    height: auto;
-  }
-  .holdem-side {
-    max-height: 100%;
-    overflow-y: auto;
+.holdem-info span {
+  color: var(--muted);
+}
+/* The log, the chip graph and the menu stay out of the way until they're asked for. */
+.holdem-corner {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.holdem-corner .btn {
+  min-height: 38px;
+}
+/* The last few moves, in the corner the round table leaves empty. */
+.holdem-recent {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  z-index: 1;
+  width: min(230px, 19vw);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.holdem-recent li {
+  padding: 2px 0;
+}
+.holdem-recent li:not(:last-child) {
+  opacity: 0.72;
+}
+@media (max-width: 1079px) {
+  .holdem-recent {
+    display: none;
   }
 }
 
@@ -64,7 +121,7 @@
 .holdem-stage {
   --ratio: 1.75;
   --u: clamp(1px, 0.07cqw + 0.44px, 1.6px);
-  --seat-w: calc(124 * var(--u));
+  --seat-w: calc(142 * var(--u));
   position: relative;
   width: min(100cqw, calc(var(--ratio) * 100cqh));
   aspect-ratio: var(--ratio);
@@ -124,20 +181,8 @@
   position: relative;
 }
 
-.holdem-info {
-  position: absolute;
-  top: 6px;
-  left: 0;
-  z-index: 3;
-  font-size: calc(12 * var(--u));
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
 .holdem-board {
-  --card-w: clamp(42px, 5.6cqw, 80px);
+  --card-w: clamp(46px, 7.4cqw, 96px);
   display: flex;
   gap: clamp(4px, 0.6cqw, 9px);
 }
@@ -160,23 +205,20 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* On a dark pill, so it reads on the bright middle of the felt. */
 .holdem-status {
-  min-height: 1.4em;
-  font-size: max(14px, calc(15 * var(--u)));
+  max-width: 78%;
+  padding: calc(3 * var(--u)) calc(16 * var(--u));
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  font-size: max(15px, calc(17 * var(--u)));
   font-weight: 600;
 }
-
-.holdem-status-you {
-  color: #ffd36e;
+.holdem-status-you,
+.holdem-status-won {
+  background: var(--sun);
+  color: var(--sun-ink);
   font-weight: 700;
-}
-
-.holdem-mute {
-  position: absolute;
-  top: 0;
-  right: 0;
-  z-index: 3;
-  color: var(--navy);
 }
 
 /* Chips: stacks drawn as discs, each a few pixels above the one below. */
@@ -273,7 +315,7 @@
   background: radial-gradient(circle, #fffdf7 55%, #e3d8bf 100%);
   border: 1px solid #8a7a5c;
   box-shadow: 0 2px 3px rgba(0, 0, 0, 0.45);
-  color: var(--ink);
+  color: #1b1b1b;
   font-weight: 800;
   font-size: calc(11 * var(--u));
   line-height: 1;
@@ -345,9 +387,28 @@
   box-shadow: none;
 }
 
+.holdem-card-dealt {
+  animation: holdem-deal 0.35s ease-out;
+}
+@keyframes holdem-deal {
+  from {
+    opacity: 0;
+    transform: translateY(-30px) rotate(-8deg);
+  }
+}
+.holdem-card-best {
+  box-shadow: 0 0 0 3px var(--sun), 0 6px 14px rgba(0, 0, 0, 0.5);
+}
+.holdem-board .holdem-card-best {
+  transform: translateY(-8px);
+}
+.holdem-card-dim {
+  filter: brightness(0.62);
+}
+
 /* Seats around the rail: the hole cards tucked behind a name plate. */
 .holdem-seat {
-  --card-w: clamp(30px, 3.3cqw, calc(46 * var(--u)));
+  --card-w: clamp(32px, 4.7cqw, calc(54 * var(--u)));
   position: absolute;
   transform: translate(-50%, -50%);
   width: var(--seat-w);
@@ -357,15 +418,16 @@
   z-index: 2;
 }
 
-.holdem-seat-me {
-  --card-w: clamp(36px, 4.2cqw, calc(58 * var(--u)));
+/* Hands turned over at a showdown. */
+.holdem-seat-shown {
+  --card-w: clamp(38px, 5.8cqw, calc(66 * var(--u)));
 }
 
 .holdem-seat-cards {
   display: flex;
   justify-content: center;
   height: calc(var(--card-w) * 1.4);
-  margin-bottom: calc(var(--card-w) * -0.4);
+  margin-bottom: calc(var(--card-w) * -0.36);
 }
 
 .holdem-seat-cards .holdem-card:first-child {
@@ -416,20 +478,20 @@
 
 .holdem-seat-name {
   font-weight: 700;
-  font-size: calc(13 * var(--u));
+  font-size: calc(15 * var(--u));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .holdem-seat-chips {
-  font-size: calc(13 * var(--u));
+  font-size: calc(15 * var(--u));
   color: #f0d58a;
   font-variant-numeric: tabular-nums;
 }
 
 .holdem-seat-turn .holdem-seat-plate {
-  border-color: var(--gold);
+  border-color: var(--sun);
   animation: holdem-turn 1.2s ease-in-out infinite alternate;
 }
 
@@ -447,9 +509,14 @@
   box-shadow: 0 0 0 3px rgba(111, 208, 150, 0.45), 0 0 20px rgba(111, 208, 150, 0.55);
 }
 
-.holdem-seat-folded .holdem-seat-cards,
 .holdem-seat-folded .holdem-seat-plate,
 .holdem-seat-out .holdem-seat-plate {
+  background: #3a3550;
+  border-color: #575172;
+  color: #d4cee6;
+}
+.holdem-seat-folded .holdem-avatar,
+.holdem-seat-out .holdem-avatar {
   opacity: 0.55;
 }
 
@@ -463,7 +530,7 @@
   transform: translateX(-50%);
   padding: var(--u) calc(9 * var(--u));
   border-radius: 999px;
-  font-size: calc(12 * var(--u));
+  font-size: calc(14 * var(--u));
   font-weight: 700;
   white-space: nowrap;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
@@ -476,9 +543,8 @@
   white-space: normal;
   width: max-content;
   text-align: center;
-  background: var(--paper);
-  color: var(--navy);
-  border: 1px solid var(--line-strong);
+  background: #fffdf7;
+  color: #1b1b1b;
 }
 
 .holdem-tag-fold {
@@ -490,7 +556,7 @@
 }
 
 .holdem-tag-bet {
-  background: var(--burgundy);
+  background: #a02437;
 }
 
 .holdem-tag-allin {
@@ -498,109 +564,243 @@
 }
 
 .holdem-tag-blind {
-  background: var(--brass);
+  background: #7d5a10;
 }
 
 .holdem-seat-win {
   font-weight: 700;
-  color: #2f7a4b;
+  color: #7fe0a8;
 }
 
-/* Action panel. */
-.holdem-buttons,
-.holdem-presets,
-.holdem-raise-row {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.holdem-buttons .btn {
-  flex: 1;
-}
-
-.holdem-raise {
+/* --- Your hand and actions --- */
+/* Your cards sit just left of the middle and the buttons just right of it, and neither moves
+   when the other changes. */
+.holdem-dock {
+  grid-area: dock;
   display: grid;
-  gap: 8px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
+  gap: 6px 28px;
+  min-height: 118px;
+  padding: 10px 16px;
+  background: #15102a;
+  border-top: 3px solid transparent;
 }
-
-.holdem-raise input[type="range"] {
-  width: 100%;
+.holdem-dock.is-turn {
+  border-top-color: var(--sun);
 }
-
-.holdem-raise-row .field {
-  width: 90px;
-  min-height: 38px;
-  padding: 4px 8px;
-  box-sizing: border-box;
+.holdem-dock > :only-child,
+.holdem-dock > [role="alert"] {
+  grid-column: 1 / -1;
+  justify-self: center;
+  margin: 0;
 }
-
-.holdem-raise-row .btn {
+.holdem-mine {
+  --card-w: 66px;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 270px;
+  font-size: 16.5px;
+  line-height: 1.2;
+}
+.holdem-mine-cards {
+  display: flex;
+  gap: 5px;
+}
+.holdem-mine.is-folded .holdem-card {
+  filter: brightness(0.5);
+}
+.holdem-actions {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px 18px;
 }
-
+.holdem-buttons {
+  display: flex;
+  gap: 8px;
+}
+.holdem-buttons .btn {
+  white-space: nowrap;
+}
+.holdem-raise {
+  flex: 0 1 330px;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px;
+  gap: 6px 8px;
+  align-items: center;
+}
+.holdem-presets {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 5px;
+}
+.holdem-presets .btn {
+  flex: 1;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+.holdem-presets [aria-pressed="true"] {
+  border-color: var(--sun);
+  color: var(--sun);
+}
+.holdem-raise .field {
+  order: 2;
+  width: 100%;
+  min-height: 42px;
+  padding: 4px 8px;
+  font-size: 16.5px;
+}
+.holdem-raise-go {
+  order: 1;
+  min-height: 42px;
+  padding: 4px 14px;
+  background: #c93f34;
+  border-color: #c93f34;
+  color: #fff;
+  white-space: nowrap;
+}
+.holdem-raise input[type="range"] {
+  order: 3;
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: var(--sun);
+}
+.holdem-wait {
+  flex: 1;
+  margin: 0;
+  font-size: 18px;
+}
+.holdem-over {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 16px 36px;
+}
+.holdem-over h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.holdem-over .btn {
+  flex: none;
+}
+.holdem-results {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
 .holdem-options {
   display: flex;
-  gap: 16px;
   flex-wrap: wrap;
+  gap: 16px;
+}
+.holdem-options label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.holdem-results {
-  margin: 0 0 8px;
-  padding-left: 18px;
+/* --- The log and chip graph, opened from the corner --- */
+.holdem-log,
+.holdem-chart {
+  padding: 4px 6px;
 }
-
+.holdem-log h2,
+.holdem-chart h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+/* Short enough to leave the betting buttons uncovered. */
 .holdem-log ol {
-  margin: 0;
-  padding-left: 0;
-  list-style: none;
-  max-height: 260px;
+  max-height: 46dvh;
   overflow-y: auto;
-  font-size: 13px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+  line-height: 1.35;
 }
-
 .holdem-log li {
-  margin: 2px 0;
+  padding: 3px 0;
 }
-
 .holdem-log-dealer {
   color: var(--muted);
-  font-style: italic;
+}
+.ui-results .holdem-graph {
+  max-width: 400px;
+  margin: 16px auto 0;
+}
+.holdem-rules li {
+  margin: 6px 0;
 }
 
-.holdem-rules summary,
-.holdem-collapsible summary {
-  cursor: pointer;
+/* --- Narrow: one column, with the actions pinned to the bottom --- */
+@media (max-width: 899px) {
+  .holdem-dock {
+    display: flex;
+    order: 5;
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    flex-wrap: wrap;
+    min-height: 0;
+    padding: 8px 12px 10px;
+  }
+  .holdem-mine {
+    --card-w: 48px;
+    max-width: none;
+  }
+  .holdem-actions {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+  .holdem-buttons,
+  .holdem-raise {
+    flex: 1 1 100%;
+  }
+  .holdem-buttons .btn {
+    flex: 1;
+    padding: 8px;
+  }
+  .holdem-over {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
 }
 
-.holdem-collapsible[open] summary {
-  margin-bottom: 6px;
+/* Room for your cards beside the buttons. */
+@media (min-width: 600px) and (max-width: 899px) {
+  .holdem-actions,
+  .holdem-over {
+    flex: 1 1 0;
+  }
 }
-
-.holdem-rules ul,
-.holdem-ranking {
-  padding-left: 18px;
-  font-size: 13px;
-}
-
 
 /* On phones the table is a list: the felt on top, the seats in a grid below it. */
 @media (max-width: 700px) {
   .holdem-table {
     container-type: normal;
-    height: auto;
-    min-height: 0;
     display: block;
+    padding: 0 12px;
+  }
+  .holdem-info {
+    position: static;
+    gap: 0;
+    padding: 8px 0;
+  }
+  .holdem-wide {
+    display: none;
   }
   .holdem-stage {
     container-type: normal;
     width: auto;
     aspect-ratio: auto;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px 8px;
   }
   .holdem-rail {
@@ -613,22 +813,25 @@
     position: relative;
     inset: auto;
     border-radius: 22px;
-    padding: 16px 8px;
+    padding: 14px 6px;
   }
   .holdem-felt::before {
     display: none;
   }
   .holdem-board {
-    --card-w: 46px;
+    --card-w: 54px;
   }
-  .holdem-seat,
-  .holdem-seat-me {
-    --card-w: 34px;
+  .holdem-status {
+    max-width: 100%;
+  }
+  .holdem-seat {
+    --card-w: 36px;
     position: relative;
     left: auto !important;
     top: auto !important;
     transform: none;
     width: auto;
+    justify-content: flex-end;
   }
   .holdem-seat-tag,
   .holdem-seat-hand {
@@ -641,18 +844,6 @@
   }
   .holdem-seat-front {
     display: block;
-  }
-  .holdem-info {
-    position: static;
-    grid-column: 1 / -1;
-  }
-  .holdem-side {
-    max-width: none;
-  }
-  .holdem-mute {
-    position: static;
-    grid-column: 1 / -1;
-    justify-self: end;
   }
 }
 
@@ -689,7 +880,7 @@
 
 .holdem-graph-tick {
   fill: var(--muted);
-  font-size: 10px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -725,7 +916,7 @@
   background: var(--paper);
   border: 1px solid var(--line-strong);
   box-shadow: var(--shadow);
-  font-size: 12px;
+  font-size: 14px;
   pointer-events: none;
 }
 
@@ -758,7 +949,7 @@
   margin: 6px 0 0;
   padding: 0;
   list-style: none;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .holdem-graph-legend li {
@@ -783,12 +974,12 @@
 .holdem-graph-diff {
   min-width: 44px;
   text-align: right;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .holdem-graph-table {
   margin-top: 6px;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .holdem-graph-table summary {
@@ -821,5 +1012,5 @@
 
 .holdem-graph-empty {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
 }

@@ -1,1008 +1,995 @@
-/* Sushi Go Party!. Everything is prefixed "sgp" so it can't affect other games. */
-
-/* --- Layout -------------------------------------------------------------------- */
+/* Sushi Go Party!: a bright sushi bar with your hand on the belt. Everything is prefixed
+   "sgp" so it can't affect other games. */
+.theme-sushiGoParty {
+  --bg: #ffd3bd;
+  --paper: #fffaf1;
+  --cream: #ffeeda;
+  --ink: #3a1d1a;
+  --muted: #77524a;
+  --line: #f3d9c3;
+  --line-strong: #d9a88f;
+  --accent: #cf2a32;
+  --accent-dark: #a71e27;
+  --accent-ink: #ffffff;
+  --sun: #ffc93f;
+  --sun-ink: #3a1d00;
+  --danger: #b01e26;
+  --focus: #3a1d1a;
+  --font-display: "Fredoka", "Nunito", system-ui, sans-serif;
+  --font-body: "Nunito", "Segoe UI", system-ui, sans-serif;
+  font-size: 16px;
+}
 
 .sgp {
-  height: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 330px;
-  gap: 14px;
-  color: #3a2a1a;
-}
-
-.sgp-main,
-.sgp-side {
-  min-height: 0;
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 2px 4px 12px;
 }
-
-@media (max-width: 1100px) {
+/* Wide: opponents and the menu above, your table and hand across the full width below. */
+@media (min-width: 900px) {
   .sgp {
-    height: auto;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .sgp-main,
-  .sgp-side {
-    overflow: visible;
-  }
-  /* Round, menu and scores come first when the columns stack. */
-  .sgp-side {
-    order: -1;
+    height: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 270px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "bar bar" "seats side" "dock dock";
   }
 }
 
-.sgp-panel {
-  background: #fff;
-  border-radius: 12px;
-  padding: 10px 12px;
-  border: 1px solid #eadfca;
-}
-
-.sgp-panel h3,
-.sgp-menu-draw h3 {
-  margin: 0 0 8px;
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #9a6a10;
-}
-
-.sgp-label {
-  font-size: 11px;
-  font-weight: 800;
-  color: #8a7a5a;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.sgp-error {
-  margin: 0;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: #fdecea;
-  color: #b42318;
-  font-weight: 700;
-}
-
-.sgp-warn {
-  color: #a35a12;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.sgp-hint {
-  margin: 0;
-  font-size: 13px;
-  color: #8a7a5a;
-}
-
-.sgp-empty {
-  margin: 0;
-  font-size: 13px;
-  font-style: italic;
-  color: #a69780;
-}
-
-.sgp-player-tag {
-  display: inline-flex;
+/* --- Top bar --- */
+.sgp-bar {
+  grid-area: bar;
+  display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 18px;
+  padding: 5px 14px;
+  background: var(--accent);
+  color: #fff;
+}
+.sgp-bar .btn {
+  color: var(--ink);
+}
+.sgp-round {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sgp-turns {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.sgp-bar-menu {
+  margin-left: auto;
+}
+.sgp-pips {
+  display: inline-flex;
+  gap: 4px;
+}
+.sgp-pip {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+}
+.sgp-pip.is-past {
+  background: #fff;
+}
+.sgp-pip.is-now {
+  background: var(--sun);
+  border-color: var(--sun);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35);
 }
 
 .sgp-pawn {
   display: inline-block;
   flex: none;
-  border-radius: 50% 50% 42% 42%;
-  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25), 0 1px 1px rgba(0, 0, 0, 0.3);
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px rgba(58, 29, 26, 0.5);
+  vertical-align: -2px;
 }
 
-/* --- Buttons ------------------------------------------------------------------- */
-
-.sgp-primary {
-  padding: 8px 16px;
-  border: none;
-  border-radius: 10px;
-  background: #d8333a;
-  color: #fff;
-  font: inherit;
+/* --- Players --- */
+.sgp-seats {
+  grid-area: seats;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 8px;
+}
+.sgp-seats.is-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 900px) {
+  .sgp-seats.is-5,
+  .sgp-seats.is-6 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .sgp-seats.is-7,
+  .sgp-seats.is-8 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.sgp-seat {
+  min-width: 0;
+  padding: 6px 8px 8px;
+  border-radius: 12px;
+  border-left: 6px solid var(--sgp-pawn);
+  background: var(--paper);
+}
+.sgp-seat-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  margin-bottom: 5px;
+}
+.sgp-seat-name {
+  font-size: 17px;
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sgp-me .sgp-seat-name {
+  max-width: none;
+}
+.sgp-seat-score strong {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 600;
+}
+.sgp-seat-score span {
+  color: #22713f;
   font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 3px 0 #a51f26;
-  transition: transform 0.1s;
+}
+.sgp-seat-cards {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+}
+.sgp-chip-status {
+  margin-left: auto;
+  padding: 1px 9px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.sgp-chip-status.is-done {
+  background: #cdeed6;
+  color: #14522b;
+}
+.sgp-chip-status.is-wait {
+  background: var(--cream);
+  color: var(--muted);
+}
+.sgp-chip-status.is-menu {
+  background: var(--sun);
+  color: var(--sun-ink);
+}
+.sgp-desserts {
+  display: inline-flex;
+  gap: 6px;
+  font-weight: 800;
+}
+.sgp-desserts > span {
+  display: inline-flex;
+  align-items: center;
+}
+.sgp-desserts svg {
+  width: 26px;
+  height: 21px;
+}
+.sgp-dessert-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.sgp-empty {
+  margin: 0;
+  color: var(--muted);
 }
 
-.sgp-primary:hover:not(:disabled) {
-  transform: translateY(-1px);
+/* A set of cards on the table. */
+.sgp-plates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-
-.sgp-primary:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #a51f26;
+.sgp-plate {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 5px 3px 7px;
+  border-radius: 12px;
+  background: var(--sgp-bg);
+  color: var(--sgp-ink);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.1;
 }
-
-.sgp-primary:disabled {
-  background: #cbbfae;
-  box-shadow: 0 3px 0 #b0a491;
-  cursor: default;
+.sgp-plate-food {
+  display: flex;
 }
-
-.sgp-big {
+.sgp-plate-food svg {
+  width: 45px;
+  height: 36px;
+}
+.sgp-plate-food svg + svg {
+  margin-left: -20px;
+}
+.sgp-plate-note {
+  display: block;
+  max-width: 92px;
+}
+.sgp-plate-points {
+  min-width: 28px;
+  padding: 3px 5px;
+  border-radius: 8px;
+  background: #fff;
+  color: #2b2222;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+.sgp-plate.is-small {
+  gap: 4px;
+  padding: 2px 3px 2px 4px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+.sgp-plate.is-small svg {
+  width: 30px;
+  height: 24px;
+}
+.sgp-plate.is-small svg + svg {
+  margin-left: -15px;
+}
+.sgp-plate.is-small .sgp-plate-points {
+  min-width: 22px;
+  padding: 2px 3px;
+  font-size: 15px;
+}
+/* Five or more opponents: just the food and the points. */
+.is-crowded .sgp-plate-note,
+.is-crowded .sgp-seat-cards,
+.is-crowded .is-wait {
+  display: none;
+}
+.is-crowded .sgp-seat-head {
+  gap: 2px 6px;
+}
+.is-crowded .sgp-seat-name {
+  max-width: 88px;
+}
+.is-crowded .sgp-chip-status {
+  padding: 0 7px;
+}
+@media (min-width: 900px) and (min-height: 780px) {
+  .sgp-plate.is-small {
+    gap: 6px;
+    padding: 4px 6px;
+    border-radius: 12px;
+    font-size: 16px;
+  }
+  .sgp-plate.is-small svg {
+    width: 50px;
+    height: 40px;
+  }
+  .sgp-plate.is-small svg + svg {
+    margin-left: -22px;
+  }
+  .sgp-plate.is-small .sgp-plate-points {
+    min-width: 28px;
+    font-size: 18px;
+  }
+  .is-crowded .sgp-plate.is-small {
+    padding: 3px 4px;
+    font-size: 14px;
+  }
+  .is-crowded .sgp-plate.is-small svg {
+    width: 34px;
+    height: 27px;
+  }
+  .is-crowded .sgp-plate.is-small .sgp-plate-points {
+    min-width: 24px;
+    font-size: 16px;
+  }
+}
+/* Your cards, and other players' when there's room: real cards. They sit side by side, then
+   overlap, then shrink, so a full round's cards still fit on one line. */
+.sgp-sets-box {
+  container-type: inline-size;
+  flex: 1;
+  min-width: 0;
+}
+.sgp-sets {
+  --max: 92px;
+  --min: 56px;
+  --w: clamp(var(--min), (100cqw - 8px * var(--sets)) / var(--units), var(--max));
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 3px;
+  overflow-x: auto;
+  list-style: none;
+}
+.sgp-set {
+  flex: 0 1 auto;
+  min-width: calc(var(--w) * (1 + 0.42 * (var(--n) - 1)));
+}
+.sgp-set-cards {
+  display: flex;
+}
+.sgp-slot {
+  isolation: isolate; /* so a covered card's name stays under the card on top */
+  flex: 0 1 var(--w);
+  min-width: calc(var(--w) * 0.42);
+}
+.sgp-slot:last-child {
+  flex: none;
+}
+.sgp-slot > .sgp-card,
+.sgp-slot > .sgp-back {
+  flex: none;
+  width: var(--w);
+  min-width: 0;
+  max-width: none;
+  aspect-ratio: 5 / 7;
+}
+.sgp-slot .sgp-card {
+  border-width: 2px;
+  border-radius: 9px;
+  box-shadow: 0 1px 4px rgba(40, 20, 15, 0.4);
+}
+.sgp-slot.is-none {
+  opacity: 0.45;
+  filter: grayscale(0.6);
+}
+.sgp-set.is-new .sgp-slot:last-child .sgp-card {
+  box-shadow: 0 0 0 3px var(--ink);
+}
+.sgp-set-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 28px;
+  padding-top: 3px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.02;
+}
+.sgp-set-foot .sgp-plate-points {
+  min-width: 24px;
+  padding: 1px 4px;
+  background: var(--cream);
   font-size: 16px;
-  padding: 10px 22px;
+}
+@media (min-width: 900px) and (min-height: 780px) {
+  .sgp-sets {
+    --max: 108px;
+  }
+  .sgp-me .sgp-sets {
+    --max: 122px;
+  }
+}
+/* Short windows: smaller cards, so another player's table still fits above yours. */
+@media (min-width: 900px) and (max-height: 700px) {
+  .sgp-sets {
+    --max: 72px;
+  }
+  .sgp-me .sgp-sets {
+    --max: 82px;
+  }
+  .sgp-belt .sgp-card {
+    max-width: 100px;
+  }
+  .sgp-set-foot {
+    min-height: 21px;
+  }
+  .sgp-seats:not(.is-1) .sgp-plate-note {
+    display: none;
+  }
+}
+.sgp-plate-name {
+  display: block;
+  max-width: 92px;
+}
+.sgp-plate.is-small .sgp-plate-note {
+  max-width: 140px;
+  font-weight: 600;
+}
+.sgp-plate.is-none {
+  opacity: 0.85;
+  outline: 2px dashed currentColor;
+  outline-offset: -3px;
+}
+/* What was played last turn. */
+.sgp-plate.is-new {
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink);
+}
+.sgp-seat .sgp-plate.is-new {
+  box-shadow: 0 0 0 2px var(--ink);
 }
 
+/* --- Side column: how the cards score --- */
+.sgp-side {
+  grid-area: side;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 12px;
+  background: var(--paper);
+}
+.sgp-side h2 {
+  margin: 0 0 6px;
+  font-size: 19px;
+}
+.sgp-side * + h2,
+.sgp-side section {
+  margin-top: 12px;
+}
+.sgp-menu-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+  line-height: 1.15;
+}
+.sgp-menu-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sgp-menu-list strong {
+  display: block;
+  font-size: 15px;
+}
+.sgp-menu-list strong + span {
+  font-size: 13.5px;
+}
+.sgp-lasts {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #a01c3c;
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sgp-menu-art {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 32px;
+  border-radius: 8px;
+}
+.sgp-menu-art svg {
+  width: 34px;
+  height: 27px;
+}
+.sgp-rules .sgp-menu-list {
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px 18px;
+  font-size: 16px;
+}
+.sgp-scores {
+  width: 100%;
+  border-collapse: collapse;
+}
+.sgp-scores th,
+.sgp-scores td {
+  padding: 3px 4px;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+}
+.sgp-scores th:first-child,
+.sgp-scores td:first-child {
+  text-align: left;
+}
+.sgp-player-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sgp-log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.sgp-log li {
+  padding: 2px 0;
+}
+
+/* --- Your table and hand --- */
+.sgp-dock {
+  grid-area: dock;
+  background: #4a2f35;
+  color: #fff;
+  min-width: 0;
+}
+.sgp-me {
+  padding: 6px 14px 8px;
+  background: var(--paper);
+  color: var(--ink);
+  border-top: 5px solid var(--sgp-pawn);
+}
+@media (min-width: 900px) {
+  .sgp-me {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 60px;
+  }
+  .sgp-me .sgp-seat-head {
+    flex: none;
+    max-width: 230px;
+    margin: 0;
+  }
+}
+.sgp-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 7px 14px 0;
+}
+.sgp-prompt p {
+  flex: 1;
+  min-width: 220px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1.2;
+}
+.sgp-prompt [role="alert"] {
+  color: #ffc2c2;
+}
+.sgp-prompt .btn {
+  min-height: 42px;
+  padding: 6px 20px;
+}
+.sgp-prompt .btn:disabled {
+  opacity: 1;
+  background: #6d4c52;
+  border-color: #6d4c52;
+  color: #f3dfdf;
+}
+.sgp-options {
+  max-height: 30dvh;
+  overflow-y: auto;
+  padding: 8px 14px;
+  background: var(--cream);
+  color: var(--ink);
+  border-top: 1px solid var(--line-strong);
+}
+.sgp-option {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sgp-label {
+  font-weight: 800;
+}
+.sgp-hint {
+  margin: 0;
+}
+.sgp-pick-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 .sgp-toggle,
 .sgp-want {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border: 2px solid #e2d6bf;
-  background: #fff;
+  min-height: 40px;
+  padding: 3px 13px 3px 6px;
+  border: 2px solid var(--line-strong);
   border-radius: 999px;
-  font: inherit;
+  background: var(--paper);
+  color: var(--ink);
   font-weight: 700;
   cursor: pointer;
-  color: inherit;
 }
-
-.sgp-toggle {
-  padding: 4px 14px 4px 6px;
-}
-
-.sgp-want {
-  padding: 2px 10px 2px 4px;
-  font-size: 13px;
-}
-
 .sgp-want.is-small {
-  padding: 4px 12px;
+  padding-left: 13px;
 }
-
 .sgp-toggle.is-on,
 .sgp-want.is-on {
-  border-color: #2f6f4f;
-  background: #e8f5ec;
+  background: var(--sun);
+  border-color: var(--ink);
+  color: var(--sun-ink);
 }
-
-.sgp-toggle-icon {
+.sgp-toggle-icon,
+.sgp-want-icon {
   width: 32px;
   height: 26px;
 }
 
-.sgp-want-icon {
-  width: 26px;
-  height: 21px;
+.sgp-belt {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 13px 14px 12px;
+  margin-top: 7px;
+  background: repeating-linear-gradient(90deg, #a9adb5 0 26px, #9ba0a9 26px 28px);
+  box-shadow: inset 0 5px 0 #7d828b, inset 0 -5px 0 #7d828b;
+}
+.sgp-belt > * {
+  animation: sgp-arrive 0.4s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@keyframes sgp-arrive {
+  from {
+    opacity: 0;
+    transform: translateX(70px);
+  }
 }
 
-/* --- Cards --------------------------------------------------------------------- */
-
-/* One card size everywhere: hand, table, menu draw, last turn and pickers. */
-.sgp-card,
-.sgp-back {
-  position: relative;
-  display: block;
-  flex: none;
-  box-sizing: border-box;
-  width: 92px;
-  height: 128px;
-  overflow: hidden;
-  padding: 0;
-  border: 2px solid #fff;
-  border-radius: 9px;
-  font: inherit;
-  text-align: left;
-  user-select: none;
-  -webkit-user-select: none;
-  box-shadow: 0 2px 5px rgba(60, 40, 20, 0.25);
-}
-
+/* --- Cards. Sizes are in cqw, so a card's text grows with the card. --- */
 .sgp-card {
+  container-type: inline-size;
+  position: relative;
+  flex: 1 1 0;
+  min-width: 78px;
+  max-width: 118px;
+  aspect-ratio: 5 / 7;
+  padding: 0;
+  overflow: hidden;
+  border: 3px solid #fff;
+  border-radius: 11px;
   background: var(--sgp-bg);
   color: var(--sgp-ink);
-  transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.12s;
+  text-align: left;
+  user-select: none;
+  box-shadow: 0 3px 7px rgba(40, 20, 15, 0.35);
+  transition: transform 0.12s, box-shadow 0.12s;
 }
-
-/* The grey conveyor band along the bottom of every card. */
-.sgp-card::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 30%;
-  background: repeating-linear-gradient(90deg, #8f939a 0 8px, #83878e 8px 10px);
-  border-top: 2px solid #6f737a;
+@media (min-height: 780px) {
+  .sgp-card {
+    max-width: 138px;
+  }
 }
-
 button.sgp-card {
   cursor: pointer;
 }
-
 button.sgp-card:hover {
-  transform: translateY(-4px);
+  transform: translateY(-5px);
 }
-
 .sgp-card.is-selected,
 button.sgp-card.is-selected:hover {
-  transform: translateY(-8px);
-  box-shadow: 0 0 0 3px #2f6f4f, 0 8px 14px rgba(60, 40, 20, 0.3);
+  transform: translateY(-9px);
+  border-color: var(--sun);
+  box-shadow: 0 0 0 3px var(--ink), 0 10px 16px rgba(40, 20, 15, 0.45);
 }
-
 .sgp-card.is-dim {
-  opacity: 0.45;
-  filter: saturate(0.6);
+  filter: brightness(0.72) saturate(0.6);
 }
-
-.sgp-card.is-copy {
-  border-color: #d7b8f5;
-}
-
-/* The header strip: stays visible when cards are stacked in a column. */
 .sgp-card-head {
   position: absolute;
   z-index: 2;
-  top: 0;
-  left: 0;
-  right: 0;
+  inset: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 1px;
-  box-sizing: border-box;
-  height: 28px;
-  padding: 0 3px 0 2px;
-  font-size: 9.5px;
+  justify-content: space-between;
+  gap: 2px;
+  height: 36cqw;
+  padding: 0 5cqw;
+  font-size: 15.5cqw;
   font-weight: 800;
-  line-height: 1.05;
+  line-height: 0.96;
 }
-
-.sgp-card-icon {
-  flex: none;
-  width: 18px;
-  height: 15px;
+.sgp-card-name.is-long {
+  font-size: 13.2cqw;
 }
-
-.sgp-card-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  margin-left: 1px;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow-wrap: anywhere;
-}
-
-.sgp-card-count,
-.sgp-card-badge,
-.sgp-card-copy {
-  flex: none;
-  margin-left: 2px;
-  padding: 2px 3px;
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 900;
-}
-
 .sgp-card-count {
+  flex: none;
+  padding: 2cqw 5cqw;
+  border-radius: 999px;
   background: #fff;
   color: #2b2222;
-  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
 }
-
-.sgp-card-badge {
-  background: #2f6f4f;
-  color: #fff;
-}
-
-.sgp-card-copy {
-  padding: 2px 3px;
-  border-radius: 4px;
-  background: linear-gradient(90deg, #f7a1a1, #f8d57e, #a7e3a0, #93c5f0, #d1a3f0);
-  color: #333;
-  font-size: 8.5px;
-}
-
 .sgp-card-art {
   position: absolute;
   z-index: 1;
-  left: 2px;
-  top: 28px;
-  width: calc(100% - 4px);
+  top: 30cqw;
+  left: 6%;
+  width: 88%;
   height: auto;
 }
-
-/* The scoring rule, on the conveyor band. */
 .sgp-card-banner {
   position: absolute;
   z-index: 2;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 0 4px 4px;
-  color: #fff;
-  font-size: 9.5px;
-  font-weight: 800;
-  line-height: 1.15;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+  inset: auto 0 0;
+  min-height: 31cqw;
+  padding: 3cqw 5cqw;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: #fff;
+  color: #2b2222;
+  font-size: 9.6cqw;
+  font-weight: 700;
+  line-height: 1.12;
 }
-
-/* The "2" on a flipped takeout card. */
-.sgp-mini-badge {
+.sgp-card-banner strong {
+  color: #a01c3c;
+  font-weight: 800;
+}
+.sgp-card-badge {
   position: absolute;
   z-index: 3;
-  right: 3px;
-  bottom: 3px;
-  padding: 1px 6px;
+  right: 4px;
+  top: 30cqw;
+  padding: 1px 8px;
   border-radius: 999px;
-  background: #fff;
-  color: #c0392b;
-  font-size: 11px;
-  font-weight: 900;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  background: var(--sun);
+  color: var(--sun-ink);
+  font-size: 14px;
+  font-weight: 800;
 }
-
 .sgp-back {
-  background: #d8333a;
-}
-
-.sgp-back-tiny {
-  width: 22px;
-  height: 31px;
-  border-width: 1px;
+  overflow: hidden;
   border-radius: 4px;
+  background: #cf2a32;
 }
-
+.sgp-back-tiny {
+  width: 17px;
+  height: 24px;
+}
 .sgp-back-art {
   display: block;
   width: 100%;
   height: 100%;
 }
 
-/* --- Board: menu tiles and score track ---------------------------------------- */
-
-.sgp-board {
-  padding: 10px;
-  border-radius: 16px;
-  background: #3d424b;
-  box-shadow: inset 0 0 0 4px #4c525c, 0 4px 12px rgba(0, 0, 0, 0.15);
+/* --- Scores after a round --- */
+.sgp-recap {
+  width: 720px;
 }
-
-.sgp-board-tiles {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 6px;
+.sgp-recap h2:focus {
+  outline: none;
 }
-
-@media (max-width: 800px) {
-  .sgp-board-tiles {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+.sgp-breakdown th:first-child {
+  text-align: left !important;
+  white-space: nowrap;
 }
-
-.sgp-tile {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: 8px;
-  background: #fff;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
-}
-
-.sgp-tile.is-compact {
-  flex: none;
-  width: 66px;
-}
-
-.sgp-tile-head {
-  padding: 2px 0;
-  text-align: center;
-  color: #fff;
-  font-size: 9.5px;
-  font-weight: 900;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-}
-
-.sgp-cat-nigiri {
-  background: #dc9b12;
-}
-
-.sgp-cat-rolls {
-  background: #8e2c6e;
-}
-
-.sgp-cat-appetizer {
-  background: #178a80;
-}
-
-.sgp-cat-special {
-  background: #ef7d1a;
-}
-
-.sgp-cat-dessert {
-  background: #d23a8a;
-}
-
-.sgp-tile-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  padding: 3px 4px 6px;
-  background: var(--sgp-bg);
-  color: var(--sgp-ink);
-  text-align: center;
-}
-
-.sgp-tile-art {
-  width: 56px;
-  height: 45px;
-}
-
-.is-compact .sgp-tile-art {
-  width: 44px;
-  height: 35px;
-}
-
-.sgp-tile-name {
-  font-size: 11px;
-  font-weight: 900;
-  line-height: 1.1;
-}
-
-.is-compact .sgp-tile-name {
-  font-size: 9.5px;
-}
-
-.sgp-tile-text {
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1.15;
-  opacity: 0.9;
-}
-
-.sgp-track {
-  margin-top: 10px;
-  padding: 6px 8px 8px;
-  border-radius: 10px;
-  background: #f6efe2;
-}
-
-.sgp-track-cells {
-  display: flex;
-  gap: 1px;
-}
-
-.sgp-track-cell {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 0;
-  height: 32px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  border-radius: 3px;
-  background: #fff;
-}
-
-.sgp-track-cell.is-major {
-  background: #ffe3a3;
-}
-
-.sgp-track-num {
-  position: absolute;
-  top: 1px;
-  left: 0;
-  right: 0;
-  text-align: center;
-  font-size: 9px;
-  font-weight: 800;
-  color: #8a6a2a;
-}
-
-.sgp-track-pawns {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin-bottom: 2px;
-}
-
-.sgp-track-pawns .sgp-pawn + .sgp-pawn {
-  margin-top: -7px;
-}
-
-.sgp-track-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin-top: 6px;
-  font-size: 13px;
-}
-
-/* --- Status bar ---------------------------------------------------------------- */
-
-.sgp-status {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  border-left: 6px solid #d8333a;
-  background: #fff;
-}
-
-.sgp-status-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
-  font-size: 14px;
-}
-
-.sgp-status-menu {
-  color: #8a7a5a;
-}
-
-.sgp-round {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  margin-right: 4px;
-  border-radius: 50%;
-  background: #eee3cf;
-  color: #8a7a5a;
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.sgp-round.is-past,
-.sgp-pip.is-past {
-  background: #c9b48a;
-  color: #fff;
-}
-
-.sgp-round.is-now {
-  background: #d8333a;
-  color: #fff;
-}
-
-.sgp-pips {
-  display: inline-flex;
-  gap: 3px;
-}
-
-.sgp-pip {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #eee3cf;
-}
-
-.sgp-pip.is-now {
-  background: #d8333a;
-  box-shadow: 0 0 0 3px rgba(216, 51, 58, 0.25);
-}
-
-.sgp-status-msg {
-  font-size: 18px;
-  font-weight: 800;
-}
-
-/* --- Seats --------------------------------------------------------------------- */
-
-.sgp-seats {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 10px;
-}
-
-.sgp-seat,
-.sgp-me {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 8px 10px 10px;
-  border-radius: 12px;
-  border: 1px solid #eadfca;
-  border-top: 5px solid var(--sgp-pawn);
-  background: #fffdf8;
-}
-
-.sgp-me {
-  background: #fff;
-  box-shadow: 0 4px 14px rgba(80, 50, 20, 0.12);
-}
-
-.sgp-seat-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.sgp-seat-name {
-  font-size: 15px;
-}
-
-.sgp-seat-score {
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: #fff3d6;
-  color: #8a5a00;
-  font-size: 13px;
-  font-weight: 800;
-}
-
-.sgp-chip-status {
-  margin-left: auto;
-  padding: 2px 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.sgp-chip-status.is-done {
-  background: #e1f3e4;
-  color: #2f6f4f;
-}
-
-.sgp-chip-status.is-wait {
-  background: #f3efe6;
-  color: #8a7a5a;
-  animation: sgp-pulse 1.4s ease-in-out infinite;
-}
-
-.sgp-chip-status.is-menu {
-  background: #fde8d4;
-  color: #a35a12;
-  animation: sgp-pulse 1.4s ease-in-out infinite;
-}
-
-@keyframes sgp-pulse {
-  50% {
-    opacity: 0.55;
-  }
-}
-
-.sgp-fan {
-  display: flex;
-  align-items: center;
-  padding-left: 12px;
-}
-
-.sgp-fan .sgp-back-tiny {
-  margin-left: -12px;
-}
-
-.sgp-fan-count {
-  margin-left: 8px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #8a7a5a;
-}
-
-/* Played cards stack in colour columns, each card's header strip left showing. */
-.sgp-tableau {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 8px;
-  min-height: 30px;
-}
-
-.sgp-col {
-  display: flex;
-  flex-direction: column;
-}
-
-.sgp-col > * + * {
-  margin-top: -98px;
-}
-
-.sgp-desserts {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.sgp-desserts-row {
-  display: flex;
-  flex-wrap: wrap;
-}
-
-.sgp-dessert-icon {
-  width: 30px;
-  height: 24px;
-}
-
-/* --- Your hand on the conveyor belt -------------------------------------------- */
-
-.sgp-belt {
-  position: relative;
-  padding: 22px 14px 14px;
-  border-radius: 16px;
-  background: repeating-linear-gradient(90deg, #a3a7ae 0 18px, #969aa1 18px 20px);
-  box-shadow: inset 0 6px 0 #80848b, inset 0 -6px 0 #80848b, 0 4px 10px rgba(0, 0, 0, 0.15);
-}
-
-.sgp-belt-track {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px 8px;
-  min-height: 128px;
-}
-
-.sgp-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  margin-top: 12px;
-}
-
-.sgp-bonus-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.sgp-option {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  box-sizing: border-box;
-  width: 100%;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: #faf6ee;
-}
-
-.sgp-pick-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.sgp-menu-draw {
-  padding: 10px;
-  border-radius: 12px;
-  background: #fff4dc;
-}
-
-/* --- Side column --------------------------------------------------------------- */
-
-.sgp-reveal {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.sgp-reveal li {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0;
-}
-
-.sgp-reveal-cards {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.sgp-reveal-text {
-  font-size: 13px;
-}
-
-.sgp-scores {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-
-.sgp-scores th,
-.sgp-scores td {
-  padding: 4px 6px;
-  border-bottom: 1px solid #efe6d4;
+.sgp-breakdown th:nth-child(2) {
   text-align: right;
 }
-
-.sgp-scores th:first-child,
-.sgp-scores td:first-child {
-  text-align: left;
+.sgp-last-round {
+  margin-top: 16px;
 }
-
-.sgp-log {
-  margin: 0;
-  padding-left: 18px;
-  font-size: 12.5px;
-  color: #5a4a3a;
-}
-
-.sgp-log li {
-  margin: 3px 0;
-}
-
-/* --- Final scores -------------------------------------------------------------- */
-
-.sgp-final {
-  padding: 12px 16px;
-  border: 2px solid #f2c14e;
-  border-radius: 14px;
-  background: linear-gradient(#fff7e0, #fff);
-}
-
-.sgp-final h2 {
-  margin: 0 0 8px;
-}
-
-.sgp-podium {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.sgp-podium li {
-  display: grid;
-  grid-template-columns: 24px 22px minmax(0, 1fr) auto 56px;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  padding: 6px 10px;
-  border-radius: 10px;
-  background: #fff;
-}
-
-.sgp-podium li.is-winner {
-  background: #fff1c7;
+.sgp-last-round summary {
   font-weight: 700;
-}
-
-.sgp-podium-place {
-  font-weight: 900;
-  color: #c9a227;
-}
-
-.sgp-podium-break {
-  font-size: 12px;
-  color: #8a7a5a;
-}
-
-.sgp-podium-total {
-  text-align: right;
-  font-size: 20px;
-  font-weight: 900;
-}
-
-/* --- Lobby --------------------------------------------------------------------- */
-
-.sgp-lobby {
-  display: block;
-  max-width: 1150px;
-  margin: 0 auto;
-  overflow-y: auto;
-}
-
-.sgp-lobby-head h2 {
-  margin: 0 0 4px;
-}
-
-.sgp-lobby-players {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-  margin-top: 6px;
-}
-
-.sgp-menus {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 12px 0;
-}
-
-.sgp-menu {
-  display: grid;
-  grid-template-columns: auto 210px minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  padding: 10px;
-  border: 2px solid #eadfca;
-  border-radius: 12px;
-  background: #fff;
   cursor: pointer;
 }
 
-.sgp-menu.is-on {
-  border-color: #d8333a;
-  box-shadow: 0 4px 12px rgba(216, 51, 58, 0.15);
+/* --- Choosing a menu in the waiting room --- */
+.sgp-menus {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 6px;
 }
-
-.sgp-menu.is-off {
-  opacity: 0.5;
-  cursor: default;
+.sgp-menus legend {
+  padding: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 20px;
 }
-
-.sgp-menu-info {
+.sgp-menu {
+  border: 2px solid var(--line);
+  border-radius: 12px;
+}
+.sgp-menu > label {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 4px 10px;
+  cursor: pointer;
 }
-
+/* What the chosen menu's cards do. */
+.sgp-menu > .sgp-menu-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 8px 14px;
+  padding: 6px 12px 12px;
+}
+.sgp-menu.is-on {
+  border-color: var(--accent);
+  background: var(--cream);
+}
+/* Can't be played with this many players. */
+.sgp-menu.is-off {
+  background: #e6e2df;
+  border-color: #e6e2df;
+  color: #6d6663;
+}
+.sgp-menu.is-off > label {
+  cursor: not-allowed;
+}
+.sgp-menu.is-off .sgp-menu-strip {
+  filter: grayscale(1);
+  opacity: 0.4;
+}
+.sgp-menu.is-off strong {
+  font-weight: 600;
+}
+.sgp-builder {
+  display: grid;
+  gap: 12px;
+  padding: 4px 12px 12px;
+}
+.sgp-builder h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  margin: 0 0 5px;
+  font-size: 18px;
+}
+.sgp-builder h3 span {
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--sun);
+  color: var(--sun-ink);
+  font-size: 14px;
+}
+.sgp-builder h3 .is-full {
+  background: #cdeed6;
+  color: #14522b;
+}
+.sgp-builder h3 small {
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.sgp-builder-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 6px;
+}
+.sgp-dish {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 2px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.15;
+  text-align: left;
+  cursor: pointer;
+}
+.sgp-dish strong {
+  display: block;
+  font-size: 15.5px;
+}
+.sgp-dish.is-on {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: #fff;
+}
+.sgp-dish:disabled {
+  border-color: var(--line);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.sgp-dish:disabled .sgp-menu-art {
+  filter: grayscale(0.8);
+  opacity: 0.55;
+}
+.sgp-menu-info {
+  flex: 1;
+  line-height: 1.2;
+}
+.sgp-menu-info > * {
+  display: block;
+}
 .sgp-menu-strip {
   display: flex;
-  gap: 4px;
-  overflow-x: auto;
-  padding-bottom: 2px;
-}
-
-@media (max-width: 800px) {
-  .sgp-menu {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .sgp-menu-strip {
-    grid-column: 1 / -1;
-  }
-}
-
-.sgp-lobby-foot {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding-bottom: 16px;
-}
-
-/* --- Board and status in the side column -------------------------------------- */
-
-.sgp-side .sgp-board-tiles {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.sgp-side .sgp-tile-art {
-  width: 46px;
-  height: 37px;
-}
-
-.sgp-side .sgp-tile-text {
-  font-size: 9.5px;
-}
-
-/* The score track snakes in rows of ten, like the board. */
-.sgp-side .sgp-track-cells {
-  display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
-  gap: 2px;
-}
-
-.sgp-side .sgp-track-cell {
-  height: 26px;
-}
-
-.sgp-side .sgp-track-legend {
-  flex-direction: column;
   gap: 3px;
 }
-
-.sgp-side .sgp-status-msg {
-  font-size: 15px;
+.sgp-menu-strip span {
+  border-radius: 7px;
+}
+.sgp-menu-strip svg {
+  display: block;
+  width: 33px;
+  height: 28px;
 }
 
-.sgp-prompt {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 800;
+/* --- Narrow: one column, your table and hand pinned to the bottom --- */
+@media (max-width: 899px) {
+  .sgp-bar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    gap: 10px;
+  }
+  .sgp-bar-menu,
+  .sgp-bar .sgp-pips {
+    display: none;
+  }
+  .sgp-turns {
+    margin-right: auto;
+  }
+  .sgp-seats {
+    overflow: visible;
+  }
+  .sgp-side {
+    overflow: visible;
+  }
+  .sgp-side .sgp-menu-list {
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  }
+  .sgp-dock {
+    order: 5;
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+  }
+  .sgp-me .sgp-sets {
+    --max: 72px;
+  }
+  .sgp-belt {
+    justify-content: flex-start;
+    overflow-x: auto;
+  }
+  .sgp-card {
+    flex: none;
+    width: 94px;
+  }
+}
+@media (max-width: 560px) {
+  .sgp-menu > label {
+    flex-wrap: wrap;
+  }
+  .sgp-menu .sgp-menu-info {
+    flex: 1 0 70%;
+  }
+  .sgp-menu-strip {
+    margin-left: 27px;
+  }
+  .sgp-set-foot {
+    font-size: 12px;
+  }
+  .sgp-set-foot > span {
+    max-height: 26px;
+    overflow: hidden;
+  }
+  .sgp-seats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sgp-prompt p {
+    font-size: 18px;
+    min-width: 100%;
+  }
+  .sgp-prompt .btn {
+    flex: 1;
+  }
 }

@@ -1,4 +1,3 @@
-import { CSSProperties } from "react";
 import { EcoIcon, HouseIcon, ResourceIcon, RESOURCE_COLOR } from "./icons";
 import { plantCapacity, plantData } from "./plants";
 import { PlantKind } from "./types";
@@ -29,6 +28,11 @@ export interface PlantCardProps {
   title?: string;
 }
 
+const tipOf = (n: number, minBid = n) => {
+  const d = plantData(n);
+  return `Plant ${n}: ${d.kind}, ${d.inputs} to run, ${d.cities} cities, minimum bid ${minBid}`;
+};
+
 export function PlantCard({
   n,
   size = "lg",
@@ -43,222 +47,110 @@ export function PlantCard({
 }: PlantCardProps) {
   const d = plantData(n);
   const large = size === "lg";
-  const w = large ? 112 : 92;
-  const h = large ? 128 : 98;
-  const outline = selected
-    ? "3px solid #16a34a"
-    : row === "current"
-      ? "3px solid #2563eb"
-      : "1px solid #a8a29e";
-
-  const box: CSSProperties = {
-    width: w,
-    boxSizing: "border-box",
-    minHeight: h,
-    borderRadius: 12,
-    background: "#fffdf7",
-    border: outline,
-    boxShadow:
-      row === "current" || selected
-        ? "0 2px 8px rgba(37,99,235,0.25)"
-        : "0 1px 3px rgba(0,0,0,0.12)",
-    overflow: "hidden",
-    display: "flex",
-    flexDirection: "column",
-    padding: 0,
-    textAlign: "left",
-    opacity: row === "future" ? 0.7 : 1,
-    cursor: onClick && !disabled ? "pointer" : "default",
-    fontFamily: "inherit",
-    position: "relative",
-  };
-
-  const bandH = large ? 38 : 28;
-  const band: CSSProperties = {
-    background: bandStyle(d.kind),
-    color: "#fff",
-    height: bandH,
-    flex: "none",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: large ? "0 8px" : "0 5px",
-  };
-
+  const icon = large ? 26 : 19;
+  const className = `pg-plant is-${size} is-${row}${selected ? " is-selected" : ""}`;
   const discountTip = `Discount token: this plant's minimum bid is 1 coin this round (instead of ${n})`;
-  // Fuel and cities are what a player reads most, so they get the biggest type and icons.
-  const fuelFont = large ? 22 : 18;
-  const fuelIcon = large ? 26 : 20;
-  const houseIcon = large ? 24 : 19;
 
   const body = (
     <>
-      <div style={band}>
-        <span
-          style={{
-            background: "#fff",
-            color: "#1c1917",
-            borderRadius: 999,
-            fontWeight: 800,
-            fontSize: large ? 18 : 14,
-            minWidth: large ? 34 : 26,
-            textAlign: "center",
-            padding: large ? "2px 6px" : "0 4px",
-            lineHeight: large ? "26px" : "20px",
-          }}
-        >
-          {n}
-        </span>
-        <span
-          style={{
-            // Long names shrink so they never run into the number bubble.
-            fontSize:
-              (d.kind === "hybrid" ||
-                d.kind === "uranium" ||
-                d.kind === "garbage") &&
-              large
-                ? 9
-                : large
-                  ? 11
-                  : 8,
-            fontWeight: 700,
-            textTransform: "uppercase",
-            letterSpacing: 0.3,
-            whiteSpace: "nowrap",
-          }}
-        >
-          {d.kind === "hybrid" ? "Hybrid" : d.kind === "eco" ? "Eco" : d.kind}
-        </span>
-      </div>
-
-      <div
-        style={{
-          flex: 1,
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-          gap: large ? 5 : 3,
-          padding: large ? "6px 9px" : "4px 6px",
-        }}
-      >
-        <div
-          title="Tokens to run"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 3,
-            fontWeight: 800,
-            fontSize: fuelFont,
-            lineHeight: 1,
-          }}
-        >
+      <span className="pg-plant-band" style={{ background: bandStyle(d.kind) }}>
+        <b>{n}</b>
+        <span>{d.kind}</span>
+      </span>
+      <span className="pg-plant-body">
+        <span title="Tokens to run">
           {d.inputs > 0 ? (
             <>
-              {d.inputs}×
-              {d.kind === "hybrid" ? (
-                <>
-                  <ResourceIcon r="coal" size={fuelIcon - 4} />
-                  <ResourceIcon r="oil" size={fuelIcon - 4} />
-                </>
-              ) : (
-                <ResourceIcon r={d.fuel[0]} size={fuelIcon} />
-              )}
+              {d.inputs}
+              {(d.kind === "hybrid" ? d.fuel : [d.fuel[0]]).map((r) => (
+                <ResourceIcon key={r} r={r} size={icon} />
+              ))}
             </>
           ) : (
             <>
-              <EcoIcon size={fuelIcon} />
-              <span style={{ fontSize: large ? 13 : 11, fontWeight: 700 }}>
-                No fuel
-              </span>
+              <EcoIcon size={icon} />
+              <small>Free</small>
             </>
           )}
-        </div>
-        <div
-          title="Cities powered"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 4,
-            fontWeight: 800,
-            fontSize: fuelFont,
-            lineHeight: 1,
-          }}
-        >
-          <HouseIcon size={houseIcon} />
+        </span>
+        <span title="Cities powered">
+          <HouseIcon size={icon} />
           {d.cities}
-        </div>
-        {stored !== undefined && d.inputs > 0 && (
-          <div
-            title="Tokens stored"
-            style={{
-              display: "flex",
-              gap: 3,
-              alignItems: "center",
-              flexWrap: "wrap",
-            }}
-          >
-            {Array.from({ length: plantCapacity(d) }).map((_, i) => (
-              <span
-                key={i}
-                style={{
-                  width: large ? 12 : 10,
-                  height: large ? 12 : 10,
-                  borderRadius: 999,
-                  background: i < stored ? "#1c1917" : "transparent",
-                  border: "1.5px solid #57534e",
-                  boxSizing: "border-box",
-                }}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-
+        </span>
+      </span>
+      {stored !== undefined && d.inputs > 0 && (
+        <span className="pg-plant-stored" title={`${stored} tokens stored, needs ${d.inputs} to run`}>
+          {Array.from({ length: plantCapacity(d) }, (_, i) => (
+            <i key={i} className={i < stored ? "is-full" : ""} />
+          ))}
+        </span>
+      )}
       {discounted && (
-        <span
-          title={discountTip}
-          aria-label={discountTip}
-          style={{
-            position: "absolute",
-            bottom: 4,
-            right: 4,
-            background: "#16a34a",
-            color: "#fff",
-            fontSize: 10,
-            fontWeight: 800,
-            borderRadius: 6,
-            padding: "2px 6px",
-            cursor: "help",
-          }}
-        >
-          1 coin
+        <span className="pg-plant-sale" title={discountTip} aria-label={discountTip}>
+          From 1 coin
         </span>
       )}
     </>
   );
 
-  const minLabel = minBid ?? n;
-  const tip =
-    title ??
-    `Plant ${n}: ${d.kind}, ${d.inputs} to run, ${d.cities} cities, minimum bid ${minLabel}`;
-
+  const tip = title ?? tipOf(n, minBid);
   if (onClick) {
     return (
-      <button
-        type="button"
-        title={tip}
-        onClick={onClick}
-        disabled={disabled}
-        style={box}
-        aria-label={tip}
-      >
+      <button type="button" title={tip} onClick={onClick} disabled={disabled} className={className} aria-label={tip}>
         {body}
       </button>
     );
   }
   return (
-    <div title={tip} style={box} aria-label={tip}>
+    <div title={tip} className={className} role="img" aria-label={tip}>
       {body}
     </div>
+  );
+}
+
+// An owned plant in the players bar: everything its card says, in one small strip.
+export function PlantStrip({ n, stored }: { n: number; stored: number }) {
+  const d = plantData(n);
+  const tip = `${tipOf(n)}${d.inputs > 0 ? `. ${stored} of ${plantCapacity(d)} tokens stored` : ""}`;
+  return (
+    <span className="pg-strip" title={tip} role="img" aria-label={tip}>
+      <b style={{ background: bandStyle(d.kind) }}>{n}</b>
+      <span>
+        {d.inputs > 0 ? (
+          <>
+            {d.inputs}
+            {(d.kind === "hybrid" ? d.fuel : [d.fuel[0]]).map((r) => (
+              <ResourceIcon key={r} r={r} size={16} />
+            ))}
+          </>
+        ) : (
+          <EcoIcon size={16} />
+        )}
+      </span>
+      <span>
+        <HouseIcon size={15} />
+        {d.cities}
+      </span>
+      {d.inputs > 0 && (
+        <span className="pg-strip-fuel">
+          {Array.from({ length: plantCapacity(d) }, (_, i) => (
+            <i key={i} className={i < stored ? "is-full" : ""} />
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
+// A plant for sale as a small tag: its number and how many cities it powers.
+export function PlantTag({ n }: { n: number }) {
+  const d = plantData(n);
+  const tip = tipOf(n);
+  return (
+    <span className="pg-tag" style={{ background: bandStyle(d.kind) }} title={tip} role="img" aria-label={tip}>
+      <b>{n}</b>
+      <HouseIcon size={13} color="#fff" />
+      {d.cities}
+    </span>
   );
 }

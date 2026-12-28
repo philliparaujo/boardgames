@@ -11,6 +11,7 @@ const texasHoldem: GameDefinition<HoldemState, HoldemAction> = {
   maxPlayers: MAX_PLAYERS,
   parseAction,
   reduce,
+  needsPlayer: (s, id) => s.current === id && s.street !== "done",
   Component: HoldemView as GameDefinition<HoldemState, HoldemAction>["Component"],
 };
 

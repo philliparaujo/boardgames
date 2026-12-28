@@ -31,8 +31,11 @@ describe("SushiGoView", () => {
       <SushiGoView game={{ ...waiting(), id: "g1" }} playerId="alice" onAction={noop} />,
     );
     expect(html).toContain("Choose tonight");
-    expect(html).toContain("Start with My First Meal");
+    expect(html).toContain("Start game");
     expect(html).toContain("Sushi Go!");
+    expect(html).toContain("Make your own menu");
+    // The chosen menu says what each of its cards does.
+    expect(html).toContain("Each set of three scores 10.");
   });
 
   it("tells other players to wait for the host", () => {
@@ -40,14 +43,14 @@ describe("SushiGoView", () => {
       <SushiGoView game={{ ...waiting(), id: "g1" }} playerId="bob" onAction={noop} />,
     );
     expect(html).toContain("Waiting for the host");
-    expect(html).not.toContain("Start with");
+    expect(html).not.toContain("Start game");
   });
 
   it("shows the viewer a hand to pick from", () => {
     const html = renderToStaticMarkup(<SushiGoView game={started()} playerId="alice" onAction={noop} />);
     // Ten face-up cards on the belt, each a button the player can pick.
     expect(html.match(/class="sgp-card[ "]/g)).toHaveLength(10);
-    expect(html).toContain("Pick one card to keep. The rest pass to Bob.");
+    expect(html).toContain("Pick one card to play. The rest pass to Bob.");
   });
 
   it("shows the round, turn and each player's table", () => {

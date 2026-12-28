@@ -1,4 +1,4 @@
-import { CSSProperties, useState } from "react";
+import { useState } from "react";
 import { CoinIcon } from "./icons";
 import { PlantCard } from "./PlantCard";
 import { PowerGridAction, PowerGridState } from "./types";
@@ -12,36 +12,10 @@ export interface AuctionPanelProps {
   send: (a: PowerGridAction) => void;
 }
 
-const CSS = `
-.pga-panel { background:#fffdf7; border:1px solid #d6d3c4; border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:8px; font-size:14px; }
-.pga-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.pga-title { font-weight:800; font-size:15px; }
-.pga-note { color:#57534e; font-size:12px; line-height:1.3; margin:0; }
-.pga-row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
-.pga-btn { border:1px solid #a8a29e; background:#fff; border-radius:8px; padding:8px 12px; font-size:14px; font-weight:600; cursor:pointer; font-family:inherit; }
-.pga-btn:disabled { opacity:0.4; cursor:not-allowed; }
-.pga-primary { background:#16a34a; border-color:#15803d; color:#fff; font-size:15px; font-weight:800; padding:8px 14px; flex:1; }
-.pga-chip { display:inline-flex; align-items:center; gap:4px; padding:2px 7px; border-radius:999px; border:1px solid #d6d3c4; font-size:12px; font-weight:600; background:#fff; }
-.pga-chip.pga-turn { background:#eff6ff; border-color:#2563eb; }
-.pga-chip.pga-out { opacity:0.45; text-decoration:line-through; }
-.pga-dot { width:9px; height:9px; border-radius:999px; flex:none; }
-.pga-stepper { display:inline-flex; align-items:stretch; border:1px solid #a8a29e; border-radius:8px; overflow:hidden; background:#fff; }
-.pga-stepper button { border:none; background:#f5f5f4; width:38px; font-size:20px; font-weight:700; cursor:pointer; font-family:inherit; }
-.pga-stepper button:disabled { opacity:0.4; cursor:not-allowed; }
-.pga-stepper output { min-width:44px; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:20px; }
-.pga-money { display:inline-flex; align-items:center; gap:3px; font-weight:700; }
-`;
-
-const mini: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 3,
-};
-
 function Money({ n }: { n: number }) {
   return (
-    <span className="pga-money" style={mini}>
-      <CoinIcon size={14} />
+    <span className="pga-money">
+      <CoinIcon size={18} />
       {n}
     </span>
   );
@@ -52,7 +26,6 @@ function ScrapPrompt({ state, me, nameOf, busy, send }: AuctionPanelProps) {
   if (pid !== me) {
     return (
       <div className="pga-panel">
-        <style>{CSS}</style>
         <p className="pga-note">Waiting for {nameOf(pid)} to scrap a plant.</p>
       </div>
     );
@@ -62,7 +35,6 @@ function ScrapPrompt({ state, me, nameOf, busy, send }: AuctionPanelProps) {
   );
   return (
     <div className="pga-panel">
-      <style>{CSS}</style>
       <span
         className="pga-title"
         title="You are over the plant limit. A scrapped plant's fuel moves to your other plants where it fits."
@@ -83,21 +55,7 @@ function ScrapPrompt({ state, me, nameOf, busy, send }: AuctionPanelProps) {
         ))}
         {state.justBought !== null && (
           <>
-            <span
-              style={{
-                alignSelf: "stretch",
-                borderLeft: "2px solid #d6d3c4",
-                margin: "0 2px",
-              }}
-            />
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: 3,
-                alignItems: "center",
-              }}
-            >
+            <div className="pga-kept">
               <PlantCard
                 n={state.justBought}
                 size="sm"
@@ -109,7 +67,7 @@ function ScrapPrompt({ state, me, nameOf, busy, send }: AuctionPanelProps) {
                 ).reduce((a, b) => a + b, 0)}
                 title={`Plant ${state.justBought}, the one you just bought. It is kept.`}
               />
-              <span className="pga-note" style={{ fontWeight: 700 }}>
+              <span className="pga-note">
                 Just bought (kept)
               </span>
             </div>
@@ -177,12 +135,11 @@ function PickPlant(props: AuctionPanelProps) {
   const round1 = state.round === 1;
   return (
     <div className="pga-panel">
-      <style>{CSS}</style>
       <div className="pga-head">
         <span className="pga-title">
           {myTurn ? (
             <>
-              Pick a <span style={{ color: "#2563eb" }}>blue plant card</span>
+              Pick a <span className="pga-blue">blue plant card</span>
             </>
           ) : (
             <>Waiting for {nameOf(state.current ?? "")} to pick a plant</>
@@ -190,12 +147,11 @@ function PickPlant(props: AuctionPanelProps) {
         </span>
         {myTurn && <Money n={state.money[me] ?? 0} />}
       </div>
-      <Bidders {...props} />
       {myTurn && (
         <div className="pga-row">
           <button
             type="button"
-            className="pga-btn"
+            className="btn"
             disabled={busy || round1}
             title="Skip buying a plant this round. You can't come back to the auction."
             onClick={() => send({ type: "pass" })}
@@ -225,10 +181,8 @@ function Bidding(props: AuctionPanelProps) {
 
   return (
     <div className="pga-panel">
-      <style>{CSS}</style>
       <div
-        className="pga-row"
-        style={{ flexWrap: "nowrap", alignItems: "center", gap: 10 }}
+        className="pga-row pga-lot"
       >
         <div style={{ flex: "none" }}>
           <PlantCard
@@ -237,16 +191,12 @@ function Bidding(props: AuctionPanelProps) {
             discounted={state.discount === a.plant}
           />
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <span style={{ fontSize: 15 }}>
-            High bid <strong style={{ fontSize: 26 }}>{a.price}</strong>
-          </span>
-          <span style={{ fontSize: 13 }}>
-            by{" "}
-            <strong style={{ color: colorOf(a.leader) }}>
-              {nameOf(a.leader)}
-              {iLead ? " (you)" : ""}
-            </strong>
+        <div className="pga-high">
+          <span>High bid</span>
+          <strong>{a.price}</strong>
+          <span>
+            <i className="pga-dot" style={{ background: colorOf(a.leader) }} /> {nameOf(a.leader)}
+            {iLead ? " (you)" : ""}
           </span>
         </div>
       </div>
@@ -279,9 +229,9 @@ function Bidding(props: AuctionPanelProps) {
               <button
                 key={n}
                 type="button"
-                className="pga-btn"
-                disabled={busy || a.price + n > money}
-                onClick={() => setWant(a.price + n)}
+                className="btn"
+                disabled={busy || amt + n > money}
+                onClick={() => setWant(amt + n)}
               >
                 +{n}
               </button>
@@ -290,20 +240,17 @@ function Bidding(props: AuctionPanelProps) {
           <div className="pga-row">
             <button
               type="button"
-              className="pga-btn pga-primary"
+              className="btn btn-primary btn-large pga-bid"
               disabled={busy || !canBid}
               title="If you win you pay your last bid."
               onClick={() => send({ type: "bid", amount: amt })}
             >
               Bid {amt}
-              <span style={{ fontSize: 11, fontWeight: 500 }}>
-                {" "}
-                · {money - amt} left
-              </span>
+              <small> {money - amt} left</small>
             </button>
             <button
               type="button"
-              className="pga-btn"
+              className="btn"
               disabled={busy || iLead}
               title={
                 iLead

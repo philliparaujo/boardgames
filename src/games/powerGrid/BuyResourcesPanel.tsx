@@ -23,32 +23,10 @@ export interface BuyResourcesPanelProps {
   send: (a: PowerGridAction) => void;
 }
 
-const CSS = `
-.pgb-panel { background:#fffdf7; border:1px solid #d6d3c4; border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:8px; font-size:14px; }
-.pgb-head { display:flex; justify-content:space-between; align-items:center; }
-.pgb-title { font-weight:800; font-size:15px; }
-.pgb-note { color:#57534e; font-size:12.5px; line-height:1.3; margin:0; }
-.pgb-warn { color:#92400e; background:#fef3c7; border:1px solid #fcd34d; border-radius:8px; padding:4px 8px; font-size:12px; margin:0; }
-.pgb-plant { border:1px solid #e7e5e4; border-radius:12px; padding:8px; display:flex; gap:12px; align-items:stretch; }
-.pgb-plant.pgb-sel { border:1px solid #16a34a; background:#f0fdf4; }
-.pgb-card { flex:none; }
-.pgb-col { display:flex; flex-direction:column; justify-content:center; gap:10px; flex:1; min-width:0; }
-.pgb-row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
-.pgb-slots { display:flex; gap:5px; flex-wrap:wrap; }
-.pgb-slot { width:28px; height:28px; border-radius:999px; border:2px solid #a8a29e; display:flex; align-items:center; justify-content:center; box-sizing:border-box; background:#fff; }
-.pgb-slot.pgb-stored { background:#e7e5e4; border-color:#57534e; }
-.pgb-slot.pgb-pending { border-style:dashed; border-color:#16a34a; background:#dcfce7; }
-.pgb-btn { border:1px solid #a8a29e; background:#fff; border-radius:8px; padding:7px 10px; font-size:14px; font-weight:600; cursor:pointer; font-family:inherit; display:inline-flex; align-items:center; gap:5px; }
-.pgb-btn:disabled { opacity:0.4; cursor:not-allowed; }
-.pgb-link { border:none; background:none; color:#57534e; text-decoration:underline; padding:7px 4px; }
-.pgb-primary { background:#16a34a; border-color:#15803d; color:#fff; font-size:15px; font-weight:800; padding:9px 12px; justify-content:center; }
-.pgb-money { display:inline-flex; align-items:center; gap:3px; font-weight:700; }
-`;
-
 function Money({ n }: { n: number }) {
   return (
     <span className="pgb-money">
-      <CoinIcon size={14} />
+      <CoinIcon size={18} />
       {n}
     </span>
   );
@@ -120,7 +98,6 @@ export function BuyResourcesPanel({
   if (nothing) {
     return (
       <div className="pgb-panel">
-        <style>{CSS}</style>
         <div className="pgb-head">
           <span className="pgb-title">Nothing to buy</span>
           <Money n={money} />
@@ -167,7 +144,6 @@ export function BuyResourcesPanel({
 
   return (
     <div className="pgb-panel">
-      <style>{CSS}</style>
       <div className="pgb-head">
         <span
           className="pgb-title"
@@ -194,7 +170,7 @@ export function BuyResourcesPanel({
             <div className="pgb-card">
               <PlantCard
                 n={op.number}
-                size={fuelPlants.length > 2 ? "sm" : "lg"}
+                size="sm"
               />
             </div>
             <div className="pgb-col">
@@ -219,7 +195,7 @@ export function BuyResourcesPanel({
                     <button
                       key={r}
                       type="button"
-                      className="pgb-btn"
+                      className="btn btn-small pgb-add"
                       style={{ borderColor: RESOURCE_COLOR[r] }}
                       disabled={busy || queued || !chk.ok}
                       title={
@@ -236,7 +212,7 @@ export function BuyResourcesPanel({
                 })}
                 <button
                   type="button"
-                  className="pgb-btn"
+                  className="btn btn-small"
                   disabled={busy || queued || room <= 0}
                   onClick={() => {
                     setTarget(op.number);
@@ -248,7 +224,7 @@ export function BuyResourcesPanel({
                 {isSel && pTotal > 0 && (
                   <button
                     type="button"
-                    className="pgb-btn pgb-link"
+                    className="btn btn-small"
                     disabled={busy || queued}
                     onClick={() => setPending({})}
                   >
@@ -267,7 +243,7 @@ export function BuyResourcesPanel({
 
       {pTotal > 0 && (
         <div className="pgb-row" style={{ justifyContent: "space-between" }}>
-          <span style={{ fontSize: 13 }}>
+          <span>
             {summary} = <strong>{cost}</strong>
           </span>
           <span className="pgb-note">{money - cost} left</span>
@@ -278,18 +254,16 @@ export function BuyResourcesPanel({
         {pTotal > 0 && (
           <button
             type="button"
-            className="pgb-btn pgb-primary"
-            style={{ flex: 1 }}
+            className="btn btn-primary btn-large pgb-go"
             disabled={busy || queued}
             onClick={buy}
           >
-            Buy {pTotal} · {cost}
+            Buy {pTotal} for {cost}
           </button>
         )}
         <button
           type="button"
-          className={`pgb-btn${pTotal > 0 ? "" : " pgb-primary"}`}
-          style={pTotal > 0 ? undefined : { flex: 1 }}
+          className={`btn btn-large${pTotal > 0 ? "" : " btn-primary pgb-go"}`}
           disabled={busy || queued}
           onClick={() => send({ type: "doneResources" })}
         >

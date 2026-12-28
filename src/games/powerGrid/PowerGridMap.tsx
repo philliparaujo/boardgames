@@ -8,13 +8,12 @@ import {
   useState,
 } from "react";
 import {
-  BOARD_HEIGHT,
-  BOARD_WIDTH,
   CITIES,
   CityData,
   EDGES,
   REGIONS,
 } from "./map/map";
+import { spreadCities } from "./layout";
 import { cheapestPath, edgeCost, edgeKey } from "./paths";
 import {
   distancesFrom,
@@ -24,7 +23,7 @@ import {
 } from "./rules";
 import { PowerGridState } from "./types";
 
-// Interactive map of Germany. Only the regions in play are live; the rest are drawn faded.
+// Interactive map of Germany, showing the regions in play.
 //
 // Interaction:
 //   Mouse: hover a city or road for details; click a buildable city to build.
@@ -51,9 +50,9 @@ const CITY_BY_ID: Record<string, CityData> = Object.fromEntries(
 
 // Road tiers: the road itself encodes its cost (cheap green, middling amber, dear red).
 const TIERS = [
-  { max: 8, road: "#5aa06f", badge: "#2f7a49", width: 5, label: "0-8" },
-  { max: 14, road: "#e0a030", badge: "#a86a0c", width: 7, label: "9-14" },
-  { max: 99, road: "#cf4a35", badge: "#a8281b", width: 9, label: "15-21" },
+  { max: 8, road: "#5aa06f", badge: "#2f7a49", width: 5 },
+  { max: 14, road: "#e0a030", badge: "#a86a0c", width: 7 },
+  { max: 99, road: "#cf4a35", badge: "#a8281b", width: 9 },
 ];
 function tierOf(cost: number) {
   return TIERS.find((t) => cost <= t.max) ?? TIERS[2];
@@ -61,31 +60,6 @@ function tierOf(cost: number) {
 
 const SLOT_W = 24; // horizontal space per house slot
 const NODE_H = 38;
-const LEGEND_H = 26; // strip under the board that holds the legend (never overlaps cities)
-
-const CSS = `
-.pgm-tip { position: absolute; z-index: 5; pointer-events: none; box-sizing: border-box; padding: 12px 14px; border-radius: 10px;
-  background: rgba(28,25,23,0.95); color: #fafaf9; font-size: 15px; line-height: 1.4; box-shadow: 0 6px 20px rgba(0,0,0,0.35); overflow: hidden; }
-.pgm-tip h4 { margin: 0 0 4px; font-size: 18px; display: flex; justify-content: space-between; gap: 8px; }
-.pgm-tip .pgm-sub { color: #d6d3d1; font-size: 14px; }
-.pgm-row { display: flex; justify-content: space-between; gap: 10px; font-size: 17px; }
-.pgm-row b { font-size: 20px; }
-.pgm-total { border-top: 1px solid rgba(255,255,255,0.25); margin-top: 4px; padding-top: 4px; font-weight: 700; font-size: 20px; }
-.pgm-note { margin-top: 6px; padding: 6px 8px; border-radius: 6px; font-size: 14px; }
-.pgm-bad { background: rgba(220,38,38,0.28); }
-.pgm-info { background: rgba(255,255,255,0.12); }
-.pgm-ok { background: rgba(22,163,74,0.32); }
-.pgm-dot { display: inline-block; width: 10px; height: 10px; border-radius: 5px; border: 1.5px solid #fff; margin-right: 5px; vertical-align: middle; }
-.pgm-label { color: #fbbf24; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; margin: 6px 0 2px; }
-.pgm-legend { position: absolute; left: 0; right: 0; bottom: 0; height: ${LEGEND_H}px; pointer-events: none; display: flex; gap: 4px 14px; flex-wrap: wrap;
-  overflow: hidden; justify-content: center; align-items: center; font-size: 12px; color: #44403c; white-space: nowrap; }
-.pgm-legend i { display: inline-block; width: 16px; height: 10px; border-radius: 5px; margin-right: 4px; vertical-align: middle; border: 2px solid #44403c; background: #fff; box-sizing: border-box; }
-.pgm-city:focus { outline: none; }
-.pgm-city:focus-visible .pgm-node { stroke: #2563eb; stroke-width: 4; }
-.pgm-pulse { animation: pgm-pulse 1.6s ease-in-out infinite; }
-@keyframes pgm-pulse { 0%, 100% { opacity: 0.95; } 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { .pgm-pulse { animation: none; } }
-`;
 
 type Hover =
   { kind: "city"; id: string } | { kind: "edge"; a: string; b: string } | null;
@@ -115,7 +89,7 @@ export function PowerGridMap({
     const measure = () =>
       setSize({
         w: el.clientWidth,
-        h: Math.max(0, el.clientHeight - LEGEND_H),
+        h: el.clientHeight,
       });
     measure();
     if (typeof ResizeObserver === "undefined") {
@@ -140,26 +114,6 @@ export function PowerGridMap({
     () => (myCities.length ? distancesFrom(myCities, state.regions) : null),
     [myCities, state.regions],
   );
-  const live = (id: string) => state.regions.includes(CITY_BY_ID[id].region);
-  const liveCities = useMemo(
-    () => CITIES.filter((c) => state.regions.includes(c.region)),
-    [state.regions],
-  );
-  // Zoom to the regions in play, so a game with fewer regions gets a bigger map.
-  const vb = useMemo(() => {
-    const xs = liveCities.map((c) => c.x);
-    const ys = liveCities.map((c) => c.y);
-    const minX = Math.min(...xs) - 120;
-    const maxX = Math.max(...xs) + 120;
-    const minY = Math.min(...ys) - 70;
-    const maxY = Math.max(...ys) + 90;
-    const aspect = BOARD_WIDTH / BOARD_HEIGHT;
-    let w = maxX - minX;
-    let h = maxY - minY;
-    if (w / h < aspect) w = h * aspect;
-    else h = w / aspect;
-    return { x: (minX + maxX) / 2 - w / 2, y: (minY + maxY) / 2 - h / 2, w, h };
-  }, [liveCities]);
   const liveEdges = useMemo(
     () =>
       EDGES.filter(
@@ -169,7 +123,26 @@ export function PowerGridMap({
       ),
     [state.regions],
   );
-
+  // The map takes the shape of its space, in steps so that small resizes don't move cities.
+  const aspect = size.h > 0 ? Math.round((size.w / size.h) * 5) / 5 : 1.4;
+  const liveCities = useMemo(
+    () => spreadCities(CITIES.filter((c) => state.regions.includes(c.region)), liveEdges, aspect),
+    [state.regions, liveEdges, aspect],
+  );
+  const placeOf = useMemo(
+    () => Object.fromEntries(liveCities.map((c) => [c.id, c])) as Record<string, CityData>,
+    [liveCities],
+  );
+  // Zoom to the regions in play, so a game with fewer regions gets a bigger map.
+  const vb = useMemo(() => {
+    const xs = liveCities.map((c) => c.x);
+    const ys = liveCities.map((c) => c.y);
+    const minX = Math.min(...xs) - 64;
+    const maxX = Math.max(...xs) + 64;
+    const minY = Math.min(...ys) - 38;
+    const maxY = Math.max(...ys) + 54;
+    return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+  }, [liveCities]);
   const activeCity =
     hover?.kind === "city" ? hover.id : hover === null ? pinned : null;
   const activeEdge = hover?.kind === "edge" ? hover : null;
@@ -194,6 +167,13 @@ export function PowerGridMap({
     return set;
   }, [route]);
 
+  // Text is sized for the screen, not the map, so it stays readable when the map is small.
+  const fit = size.w > 0 ? Math.min(size.w / vb.w, size.h / vb.h) : 0;
+  const textAt = (px: number, most: number) => (fit ? Math.min(most, Math.max(16, px / fit)) : 16);
+  const nameSize = textAt(13.5, 25);
+  const costSize = textAt(13, 24);
+  const priceSize = Math.min(cap === 1 ? 24 : 20, costSize * 1.15);
+
   // Where along each road the cost badge sits: the spot farthest from city nodes and their name labels.
   const badgeT = useMemo(() => {
     const nodeW = cityWidth(cap) + 10;
@@ -211,11 +191,11 @@ export function PowerGridMap({
       );
     const out: Record<string, number> = {};
     for (const e of liveEdges) {
-      const a = CITY_BY_ID[e.from];
-      const b = CITY_BY_ID[e.to];
+      const a = placeOf[e.from];
+      const b = placeOf[e.to];
       let best = 0.5;
       let bestScore = -Infinity;
-      for (let f = 0.3; f <= 0.7001; f += 0.05) {
+      for (let f = 0.22; f <= 0.7801; f += 0.04) {
         const px = a.x + (b.x - a.x) * f;
         const py = a.y + (b.y - a.y) * f;
         let clear = Infinity;
@@ -226,10 +206,10 @@ export function PowerGridMap({
           ); // node
           clear = Math.min(
             clear,
-            dist(px, py, c.x, c.y + NODE_H / 2 + 14, 42, 10),
+            dist(px, py, c.x, c.y + NODE_H / 2 + 3 + nameSize * 0.6, c.name.length * nameSize * 0.27, nameSize * 0.5),
           ); // name label
         }
-        const score = Math.min(clear, 22) - Math.abs(f - 0.5) * 12;
+        const score = Math.min(clear, costSize * 0.9) - Math.abs(f - 0.5) * 12;
         if (score > bestScore) {
           bestScore = score;
           best = f;
@@ -238,7 +218,7 @@ export function PowerGridMap({
       out[edgeKey(e.from, e.to)] = best;
     }
     return out;
-  }, [cap, liveCities, liveEdges]);
+  }, [cap, liveCities, liveEdges, placeOf, nameSize, costSize]);
 
   const myColor = colorOf(me);
   const interactive = (id: string) => !busy && canBuild(id);
@@ -252,7 +232,7 @@ export function PowerGridMap({
   };
 
   // ---- tooltip ----
-  const scale = size.w > 0 ? Math.min(size.w / vb.w, size.h / vb.h) : 0;
+  const scale = fit;
   const toPx = (x: number, y: number) => ({
     x: scale
       ? (size.w - vb.w * scale) / 2 + (x - vb.x) * scale
@@ -267,8 +247,8 @@ export function PowerGridMap({
     content: ReactElement;
   } | null {
     if (activeEdge) {
-      const a = CITY_BY_ID[activeEdge.a];
-      const b = CITY_BY_ID[activeEdge.b];
+      const a = placeOf[activeEdge.a];
+      const b = placeOf[activeEdge.b];
       const cost = edgeCost(a.id, b.id);
       return {
         anchor: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
@@ -291,7 +271,7 @@ export function PowerGridMap({
       };
     }
     if (!activeCity) return null;
-    const c = CITY_BY_ID[activeCity];
+    const c = placeOf[activeCity];
     const houses = state.houses[c.id] ?? [];
     const mine = houses.includes(me);
     const full = houses.length >= cap;
@@ -427,12 +407,10 @@ export function PowerGridMap({
 
   return (
     <div className="pg-board" ref={boardRef}>
-      <style>{CSS}</style>
       <svg
         className="pg-svg"
         viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
         preserveAspectRatio="xMidYMid meet"
-        style={{ bottom: LEGEND_H, height: `calc(100% - ${LEGEND_H}px)` }}
         role="group"
         aria-label="Map of Germany"
       >
@@ -454,39 +432,14 @@ export function PowerGridMap({
           y={vb.y}
           width={vb.w}
           height={vb.h}
-          fill="#e8e1cf"
+          fill="transparent"
           onClick={clearPin}
         />
 
-        {/* Cities in regions that are not in play: faded and not clickable */}
-        <g style={{ pointerEvents: "none" }}>
-          {CITIES.filter((c) => !live(c.id)).map((c) => (
-            <g key={`off-${c.id}`} opacity={0.55}>
-              <circle
-                cx={c.x}
-                cy={c.y}
-                r={9}
-                fill="#cfc9be"
-                stroke="#8a8478"
-                strokeWidth={2}
-              />
-              <text
-                x={c.x}
-                y={c.y + 28}
-                fontSize={14}
-                textAnchor="middle"
-                fill="#6b645a"
-              >
-                {c.name}
-              </text>
-            </g>
-          ))}
-        </g>
-
         {/* Roads: dark casing, inner colour and width by cost tier */}
         {liveEdges.map((e) => {
-          const a = CITY_BY_ID[e.from];
-          const b = CITY_BY_ID[e.to];
+          const a = placeOf[e.from];
+          const b = placeOf[e.to];
           const key = edgeKey(e.from, e.to);
           const onRoute = routeEdges.has(key);
           const hot =
@@ -519,8 +472,8 @@ export function PowerGridMap({
 
         {/* Wide invisible hit areas for road hover (under the cities) */}
         {liveEdges.map((e) => {
-          const a = CITY_BY_ID[e.from];
-          const b = CITY_BY_ID[e.to];
+          const a = placeOf[e.from];
+          const b = placeOf[e.to];
           return (
             <line
               key={`hit-${e.from}-${e.to}`}
@@ -554,7 +507,6 @@ export function PowerGridMap({
           const total =
             SLOT_PRICE[Math.min(houses.length, 2)] +
             (isPlayer && myDist ? myDist[c.id] : 0);
-          const affordable = total <= (state.money[me] ?? 0);
           return (
             <g
               key={c.id}
@@ -596,21 +548,6 @@ export function PowerGridMap({
                   strokeWidth={2}
                 />
               )}
-              {can && (
-                <rect
-                  x={c.x - w / 2 - 6}
-                  y={c.y - h / 2 - 6}
-                  width={w + 12}
-                  height={h + 12}
-                  rx={(h + 12) / 2}
-                  fill={
-                    affordable ? "rgba(34,197,94,0.22)" : "rgba(217,119,6,0.16)"
-                  }
-                  stroke={affordable ? "#16a34a" : "#b45309"}
-                  strokeWidth={affordable ? 3 : 2.5}
-                  strokeDasharray={affordable ? undefined : "6 5"}
-                />
-              )}
               <rect
                 className="pgm-node"
                 x={c.x - w / 2}
@@ -619,7 +556,7 @@ export function PowerGridMap({
                 height={h}
                 rx={h / 2}
                 filter="url(#pgm-shadow)"
-                fill={full ? "#cfc9be" : "#fffdf7"}
+                fill={can ? "#ffd21f" : full ? "#cfc9be" : "#fffdf7"}
                 stroke={mine ? myColor : active ? "#2563eb" : "#1c1917"}
                 strokeWidth={mine ? 6 : active ? 4 : 3}
               />
@@ -654,6 +591,19 @@ export function PowerGridMap({
                         : undefined
                     }
                   />
+                ) : can && i === houses.length ? (
+                  // What building here costs, where your house would go.
+                  <text
+                    key={i}
+                    x={hx}
+                    y={c.y + priceSize * 0.36}
+                    fontSize={priceSize}
+                    fontWeight={800}
+                    textAnchor="middle"
+                    fill="#1b2226"
+                  >
+                    {total}
+                  </text>
                 ) : (
                   <path
                     key={i}
@@ -665,64 +615,14 @@ export function PowerGridMap({
                   />
                 );
               })}
-              {mine && (
-                <g style={{ pointerEvents: "none" }}>
-                  <rect
-                    x={c.x - 14}
-                    y={c.y - h / 2 - 17}
-                    width={28}
-                    height={15}
-                    rx={7.5}
-                    fill={myColor}
-                    stroke="#fff"
-                    strokeWidth={1.5}
-                  />
-                  <text
-                    x={c.x}
-                    y={c.y - h / 2 - 5.5}
-                    fontSize={10}
-                    fontWeight={800}
-                    textAnchor="middle"
-                    fill="#fff"
-                    stroke="#1c1917"
-                    strokeWidth={2.5}
-                    paintOrder="stroke"
-                  >
-                    YOU
-                  </text>
-                </g>
-              )}
             </g>
-          );
-        })}
-
-        {/* Names: plain text with a halo, below the node */}
-        {liveCities.map((c) => {
-          const full = (state.houses[c.id] ?? []).length >= cap;
-          return (
-            <text
-              key={`label-${c.id}`}
-              x={c.x}
-              y={c.y + NODE_H / 2 + 19}
-              fontSize={16}
-              fontWeight={600}
-              textAnchor="middle"
-              fill={full ? "#6b645a" : regionInk(c.region)}
-              stroke="#e8e1cf"
-              strokeWidth={5}
-              strokeLinejoin="round"
-              paintOrder="stroke"
-              style={{ pointerEvents: "none", userSelect: "none" }}
-            >
-              {c.name}
-            </text>
           );
         })}
 
         {/* Connection cost badges on the roads */}
         {liveEdges.map((e) => {
-          const a = CITY_BY_ID[e.from];
-          const b = CITY_BY_ID[e.to];
+          const a = placeOf[e.from];
+          const b = placeOf[e.to];
           const key = edgeKey(e.from, e.to);
           const emph =
             routeEdges.has(key) ||
@@ -732,8 +632,9 @@ export function PowerGridMap({
           const f = badgeT[key] ?? 0.5;
           const mx = a.x + (b.x - a.x) * f;
           const my = a.y + (b.y - a.y) * f;
-          const w = emph ? 34 : 26;
-          const h = emph ? 28 : 21;
+          const text = costSize * (emph ? 1.25 : 1);
+          const w = text * 1.65;
+          const h = text * 1.3;
           return (
             <g key={`pill-${key}`} style={{ pointerEvents: "none" }}>
               <rect
@@ -748,8 +649,8 @@ export function PowerGridMap({
               />
               <text
                 x={mx}
-                y={my + (emph ? 7.5 : 5.5)}
-                fontSize={emph ? 21 : 16}
+                y={my + text * 0.36}
+                fontSize={text}
                 fontWeight={800}
                 textAnchor="middle"
                 fill="#fff"
@@ -760,79 +661,29 @@ export function PowerGridMap({
           );
         })}
 
-        {/* Total price: only for the inspected (hovered, focused or tapped) buildable city */}
-        {activeCity &&
-          interactive(activeCity) &&
-          (() => {
-            const c = CITY_BY_ID[activeCity];
-            const houses = state.houses[c.id] ?? [];
-            const total =
-              SLOT_PRICE[Math.min(houses.length, 2)] +
-              (isPlayer && myDist ? myDist[c.id] : 0);
-            const affordable = total <= (state.money[me] ?? 0);
-            const w = String(total).length * 13 + 20;
-            const cy = c.y - NODE_H / 2 - 24;
-            return (
-              <g style={{ pointerEvents: "none" }}>
-                <rect
-                  x={c.x - w / 2}
-                  y={cy - 13}
-                  width={w}
-                  height={26}
-                  rx={13}
-                  fill={affordable ? "#15803d" : "#b91c1c"}
-                  stroke="#fff"
-                  strokeWidth={2.5}
-                />
-                <text
-                  x={c.x}
-                  y={cy + 7.5}
-                  fontSize={20}
-                  fontWeight={800}
-                  textAnchor="middle"
-                  fill="#fff"
-                >
-                  {total}
-                </text>
-              </g>
-            );
-          })()}
+        {/* Names: plain text with a halo, below the node */}
+        {liveCities.map((c) => {
+          const full = (state.houses[c.id] ?? []).length >= cap;
+          return (
+            <text
+              key={`label-${c.id}`}
+              x={c.x}
+              y={c.y + NODE_H / 2 + 3 + nameSize * 0.95}
+              fontSize={nameSize}
+              fontWeight={700}
+              textAnchor="middle"
+              fill={full ? "#6b645a" : regionInk(c.region)}
+              stroke="#eef1ea"
+              strokeWidth={6}
+              strokeLinejoin="round"
+              paintOrder="stroke"
+              style={{ pointerEvents: "none", userSelect: "none" }}
+            >
+              {c.name}
+            </text>
+          );
+        })}
       </svg>
-
-      <div className="pgm-legend" aria-hidden="true">
-        <span>
-          <i
-            style={{
-              borderColor: myColor,
-              borderWidth: 3,
-              background: "#fffdf7",
-            }}
-          />
-          your cities
-        </span>
-        <span>
-          <i style={{ borderColor: "#16a34a", background: "#bbf7d0" }} />
-          can build
-        </span>
-        <span>
-          road cost
-          {TIERS.map((t) => (
-            <span key={t.label} style={{ marginLeft: 8 }}>
-              <i
-                style={{
-                  width: 18,
-                  height: t.width,
-                  borderWidth: 1.5,
-                  borderColor: "#2f2a22",
-                  background: t.road,
-                  borderRadius: 3,
-                }}
-              />
-              {t.label}
-            </span>
-          ))}
-        </span>
-      </div>
 
       {tip && tipStyle && (
         <div className="pgm-tip" style={tipStyle} role="status">

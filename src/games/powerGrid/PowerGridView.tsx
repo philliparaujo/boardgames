@@ -1,15 +1,20 @@
-import { CSSProperties, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GameRecord } from "../../types";
+import { Moment, MomentStack, newEntries, useMoments, useStateChange } from "../../ui/Moments";
+import { ResultsDialog, useResults } from "../../ui/Results";
+import { GameMenu } from "../../ui/shell";
+import { WaitingRoom } from "../../ui/WaitingRoom";
 import { GameViewProps } from "../types";
 import { AuctionPanel } from "./AuctionPanel";
 import { BuyResourcesPanel } from "./BuyResourcesPanel";
 import { CoinIcon } from "./icons";
 import { bestPowering } from "./income";
-import { IncomeChip, IncomePlanner } from "./IncomePlanner";
+import { IncomePlanner } from "./IncomePlanner";
 import { CITIES, cityName } from "./map/map";
 import { plantData, storedTotal } from "./plants";
-import { PlantCard } from "./PlantCard";
+import { PlantCard, PlantTag } from "./PlantCard";
 import { PlayersPanel } from "./PlayersPanel";
+import "./powerGrid.css";
 import { PowerGridMap } from "./PowerGridMap";
 import { PowerGridRules } from "./PowerGridRules";
 import { RecentLog } from "./RecentLog";
@@ -17,13 +22,12 @@ import { ResourceMarket } from "./ResourceMarket";
 import {
   buildCost,
   housesAllowed,
-  MAX_PLAYERS,
   MIN_PLAYERS,
   ownedCities,
   payout,
 } from "./rules";
-import { SoundToggle } from "./SoundToggle";
 import { StatusBanner } from "./StatusBanner";
+import { statusText } from "./statusText";
 import { PowerGridAction, PowerGridState } from "./types";
 import { usePowerGridSounds } from "./usePowerGridSounds";
 
@@ -36,80 +40,6 @@ export const PLAYER_COLORS = [
   "#7c3aed",
   "#db2777",
 ];
-
-const panel: CSSProperties = {
-  background: "#fffdf7",
-  border: "1px solid #d6d3c4",
-  borderRadius: 12,
-  padding: 14,
-};
-
-const section: CSSProperties = {
-  ...panel,
-  display: "flex",
-  flexDirection: "column",
-  gap: 10,
-};
-const compactSection: CSSProperties = { ...section, gap: 6, padding: 10 };
-
-// Layout. The DOM is: .pg-main (map card, then plant market + resource market), and .pg-side
-// (.pg-action = banner + phase panels + log and rules, then .pg-rail = players + income planner).
-// Everything is content-sized. The map keeps its 1440:800 shape, so it can never be squeezed.
-//  - Under 1000px wide: one column, in play order: banner and action, map, players, markets, log.
-//  - From 1000px wide: map and markets on the left, the side column on the right (page scrolls).
-//  - From 1600px wide: three columns: players rail, map and markets, banner and action.
-//  - If the window is also tall enough (min-height 1100px, three columns only) the page fits the window exactly: the
-//    map takes the height left over, and the rail and the action column scroll on their own.
-const PG_CSS = `
-.pg-root { display: block; }
-.pg-root section { margin: 0; }
-.pg-layout { display: flex; flex-direction: column; gap: 12px; }
-.pg-main, .pg-side, .pg-action, .pg-act { display: contents; }
-.pg-act { order: 0; } .pg-board-card { order: 1; } .pg-rail { order: 2; } .pg-bottom { order: 3; } .pg-extra { order: 4; }
-.pg-act, .pg-extra, .pg-rail { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.pg-board-card { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; min-width: 0; }
-.pg-board-wrap { min-width: 0; overflow-x: auto; }
-.pg-board { position: relative; width: 100%; min-width: 720px; aspect-ratio: 1440 / 800; margin: 0 auto; }
-.pg-svg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 10px; }
-.pg-bottom { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; min-width: 0; }
-.pg-market { min-width: 0; }
-.pg-resources { flex: 1 1 auto; min-width: 0; }
-.pg-market-row { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 2px; }
-.pg-market-group { display: flex; flex-wrap: wrap; gap: 8px; }
-.pg-market-group + .pg-market-group { padding-top: 8px; border-top: 2px solid #d6d3c4; }
-.pg-planner-more > summary { cursor: pointer; font-size: 12px; color: #2563eb; padding: 2px 0; }
-@media (min-width: 700px) {
-  .pg-board { min-width: 0; }
-}
-@media (min-width: 1000px) {
-  .pg-layout { display: grid; grid-template-columns: minmax(0, 1fr) 420px; align-items: start; }
-  .pg-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-  .pg-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-  .pg-act, .pg-extra { order: 0; }
-  .pg-rail { order: 1; }
-  .pg-extra { order: 2; }
-  .pg-board { max-width: max(640px, calc((100vh - 340px) * 1.8)); }
-}
-@media (min-width: 1600px) {
-  .pg-layout { grid-template-columns: 290px minmax(0, 1fr) 420px; }
-  .pg-main { grid-column: 2; grid-row: 1; }
-  .pg-side { display: contents; }
-  .pg-rail { grid-column: 1; grid-row: 1; order: 0; }
-  .pg-action { display: flex; flex-direction: column; gap: 12px; grid-column: 3; grid-row: 1; min-width: 0; }
-  .pg-act, .pg-extra { order: 0; }
-  .pg-board { max-width: max(640px, calc((100vh - 340px) * 1.8)); }
-}
-@media (min-width: 1600px) and (min-height: 1100px) {
-  .pg-root, .pg-layout { height: 100%; min-height: 0; }
-  .pg-layout { grid-template-rows: minmax(0, 1fr); align-items: stretch; }
-  .pg-main { min-height: 0; overflow-y: auto; }
-  .pg-board-card { flex: 1 1 auto; min-height: 440px; }
-  .pg-board-wrap { flex: 1 1 0; min-height: 360px; container-type: size; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-  .pg-board { flex: none; width: min(100cqw, 100cqh * 1.8); max-width: none; margin: 0; }
-  .pg-bottom { flex: none; }
-  .pg-rail, .pg-action { min-height: 0; overflow-y: auto; padding-right: 4px; }
-}
-`;
 
 export function PowerGridView({
   game: rawGame,
@@ -145,37 +75,18 @@ export function PowerGridView({
     game.players.find((p) => p.id === pid)?.name ?? pid;
 
   if (game.status === "waiting" || !game.state) {
-    const isHost = playerId === game.createdBy;
     return (
-      <section style={{ ...section, maxWidth: 520 }}>
-        <h2 style={{ margin: 0 }}>Power Grid</h2>
-        <p className="muted" style={{ margin: 0 }}>
-          {MIN_PLAYERS} to {MAX_PLAYERS} players. Waiting for the host to start.
-        </p>
-        <ul style={{ margin: 0 }}>
-          {game.players.map((p, i) => (
-            <li
-              key={p.id}
-              style={{
-                color: PLAYER_COLORS[i % PLAYER_COLORS.length],
-                fontWeight: 600,
-              }}
-            >
-              {p.name}
-            </li>
-          ))}
-        </ul>
-        {isHost && (
-          <button
-            className="btn btn-primary"
-            disabled={busy || game.players.length < MIN_PLAYERS}
-            onClick={() => send({ type: "start" })}
-          >
-            Start game
-          </button>
-        )}
-        {error && <p className="error">{error}</p>}
-      </section>
+      <WaitingRoom
+        game={game}
+        playerId={playerId}
+        title="Power Grid"
+        about="Buy power plants, fuel them, and connect cities across Germany. Whoever can power the most cities at the end wins."
+        minPlayers={MIN_PLAYERS}
+        rules={<PowerGridRules />}
+        busy={busy}
+        error={error}
+        onStart={() => send({ type: "start" })}
+      />
     );
   }
 
@@ -227,6 +138,20 @@ function PlayingBoard({
     plants: number[];
   } | null>(null);
   const autoSent = useRef("");
+  const { moments, push } = useMoments();
+  const [showResults, setShowResults] = useResults(s.results !== null, 900);
+  const isPlaying = game.status === "started";
+
+  useStateChange(s, (prev, next) => {
+    // The log names the player, so its lines read as they are.
+    const news: Moment[] = newEntries(prev.log, next.log)
+      .filter((l) => (l.by ? l.by !== me && !/can't outbid|leaves the auction|must scrap/.test(l.text) : /Step [23]|final round/.test(l.text)))
+      .map((l) => ({ text: l.text, color: l.by ? colorOf(l.by) : undefined }));
+    const now = statusText(next, me, nameOf, isPlaying);
+    const was = statusText(prev, me, nameOf, isPlaying);
+    if (now.yourTurn && (!was.yourTurn || prev.phase !== next.phase)) news.push({ text: now.title, tone: "turn" });
+    push(...news);
+  });
 
   const seated = s.order.includes(me);
   const playing = game.status === "started";
@@ -305,355 +230,233 @@ function PlayingBoard({
           setRunPick(null);
         }}
       >
-        <span
-          style={{
-            display: "inline-flex",
-            flexDirection: "column",
-            alignItems: "flex-start",
-            lineHeight: 1.25,
-          }}
-        >
-          <span>
-            Power{" "}
-            {runPowered === 0
-              ? "no cities"
-              : `${runPowered} ${runPowered === 1 ? "city" : "cities"}`}
-            {!s.finalRound && (
-              <>
-                {" · +"}
-                <CoinIcon size={14} /> {payout(runPowered)}
-              </>
-            )}
-          </span>
-          <span style={{ fontSize: 11, fontWeight: 500, opacity: 0.85 }}>
-            using{" "}
-            {runSelected.length === 0
-              ? "no plants"
-              : `${runSelected.length} plant${runSelected.length === 1 ? "" : "s"}`}
-          </span>
-        </span>
+        Power {runPowered === 0 ? "no cities" : `${runPowered} ${runPowered === 1 ? "city" : "cities"}`}
+        {!s.finalRound && (
+          <>
+            {" "}
+            for <CoinIcon size={18} /> {payout(runPowered)}
+          </>
+        )}
       </button>
     ) : null;
 
+  const market = (
+    <section className="pg-market" aria-label="Power plant market">
+      <h3>
+        Plants for sale <small>{s.step === 3 ? "All six can be auctioned" : "The faded row comes later"}</small>
+      </h3>
+      <div className="pg-market-row">
+        {row.map((n) => (
+          <PlantCard
+            key={n}
+            n={n}
+            size="sm"
+            row="current"
+            discounted={s.discount === n}
+            minBid={s.discount === n ? 1 : n}
+            disabled={!canNominate || busy || myMoney < (s.discount === n ? 1 : n)}
+            onClick={canNominate ? () => send({ type: "nominate", plant: n }) : undefined}
+            title={canNominate ? `Auction plant ${n}` : undefined}
+          />
+        ))}
+        {future.map((n) => (
+          <PlantCard key={n} n={n} size="sm" row="future" />
+        ))}
+      </div>
+    </section>
+  );
+  const bidding = s.auction !== null || s.pendingScrap !== null;
+  const auctionPanel = playing && seated && (
+    <AuctionPanel state={s} me={me} colorOf={colorOf} nameOf={nameOf} busy={busy} send={send} />
+  );
+
+  // Your own plants as full cards, except where another panel already shows them that way.
+  const plantsShown =
+    s.pendingScrap === me || (myTurn && (s.phase === "resources" || (s.phase === "bureaucracy" && !autoPower)));
+  const myPlants = seated && playing && myOwned.length > 0 && !plantsShown && (
+    <section className="pg-panel" aria-label="Your plants">
+      <h3>Your plants</h3>
+      <div className="pg-market-row">
+        {myOwned.map((op) => (
+          <PlantCard key={op.number} n={op.number} size="sm" stored={storedTotal(op.stored)} />
+        ))}
+      </div>
+    </section>
+  );
+
   return (
-    <div className="pg-root">
-      <style>{PG_CSS}</style>
-      <div className="pg-layout">
-        {/* Left: map with a rail, then the plant and resource markets. */}
-        <div className="pg-main">
-          <section className="pg-board-card" style={section}>
-            <div className="pg-board-wrap">
-              <PowerGridMap
-                state={s}
-                me={me}
-                colorOf={colorOf}
-                nameOf={nameOf}
-                canBuild={canBuildHere}
-                onBuild={(id) => send({ type: "buildCity", city: id })}
-                busy={busy}
-              />
-            </div>
-          </section>
-
-          <div className="pg-bottom">
-            <section
-              className="pg-resources"
-              style={{ ...compactSection, gap: 4 }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "baseline",
-                  gap: 8,
-                }}
-              >
-                <h3 style={{ margin: 0, fontSize: 15 }}>Resource market</h3>
-                <span
-                  className="muted"
-                  style={{ fontSize: 11 }}
-                  title="You buy any amount, one token at a time, cheapest first."
-                >
-                  Price of one token per box
-                </span>
-              </div>
-              <ResourceMarket spaces={s.resourceSpaces} supply={s.supply} />
-            </section>
-          </div>
+    <div className={`pg${myTurn && s.phase === "build" ? " is-build" : ""}`}>
+      <header className="pg-top">
+        <PlayersPanel state={s} me={me} nameOf={nameOf} colorOf={colorOf} />
+        <div className="pg-round">
+          <GameMenu rules={<PowerGridRules />} muted={muted} onToggleMute={toggleMute} />
+          <span>
+            Round {s.round}
+            <br />
+            Step {s.step}
+          </span>
         </div>
+      </header>
 
-        {/* Right: status first, then the current action, then the log and rules. */}
-        <aside className="pg-side">
-          <div className="pg-action">
-            <div className="pg-act">
-              <StatusBanner
-                state={s}
-                me={me}
-                playing={playing}
-                nameOf={nameOf}
-                colorOf={colorOf}
-                trailing={<SoundToggle muted={muted} onToggle={toggleMute} />}
-              >
-                {bannerActions}
-              </StatusBanner>
+      <section className="pg-map" aria-label="Map and resource market">
+        <div className="pg-board-wrap">
+          <PowerGridMap
+            state={s}
+            me={me}
+            colorOf={colorOf}
+            nameOf={nameOf}
+            canBuild={canBuildHere}
+            onBuild={(id) => send({ type: "buildCity", city: id })}
+            busy={busy}
+          />
+        </div>
+        <ResourceMarket spaces={s.resourceSpaces} supply={s.supply} />
+      </section>
 
-              {error && (
-                <p className="error" style={{ margin: 0 }}>
-                  {error}
-                </p>
-              )}
+      <aside className="pg-side">
+        <StatusBanner state={s} me={me} playing={playing} nameOf={nameOf} colorOf={colorOf}>
+          {s.results ? (
+            <button className="btn btn-primary" onClick={() => setShowResults(true)}>
+              See results
+            </button>
+          ) : (
+            bannerActions
+          )}
+        </StatusBanner>
+        {error && <p role="alert">{error}</p>}
 
-              <section className="pg-market" style={compactSection}>
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "baseline",
-                    flexWrap: "wrap",
-                    gap: 8,
-                  }}
-                >
-                  <h3 style={{ margin: 0, fontSize: 15 }}>
-                    Power plant market
-                  </h3>
-                  <span className="muted" style={{ fontSize: 12 }}>
-                    {s.step === 3
-                      ? "Step 3: all six can be auctioned"
-                      : "Blue: for sale. Faded: next."}
-                  </span>
-                </div>
-                <div className="pg-market-row">
-                  <div className="pg-market-group">
-                    {row.map((n) => (
-                      <PlantCard
-                        key={n}
-                        n={n}
-                        size="sm"
-                        row="current"
-                        discounted={s.discount === n}
-                        minBid={s.discount === n ? 1 : n}
-                        disabled={
-                          !canNominate ||
-                          busy ||
-                          myMoney < (s.discount === n ? 1 : n)
-                        }
-                        onClick={
-                          canNominate
-                            ? () => send({ type: "nominate", plant: n })
-                            : undefined
-                        }
-                        title={canNominate ? `Auction plant ${n}` : undefined}
-                      />
-                    ))}
-                  </div>
-                  {future.length > 0 && (
-                    <div className="pg-market-group">
-                      {future.map((n) => (
-                        <PlantCard key={n} n={n} size="sm" row="future" />
+        {bidding && auctionPanel}
+        {s.phase === "auction" && !s.results && market}
+        {!bidding && auctionPanel}
+        {s.phase === "auction" && myPlants}
+
+        {playing && seated && (
+          <>
+            <BuyResourcesPanel state={s} me={me} busy={busy} send={send} />
+
+            {myTurn && s.phase === "build" && (
+              <section className="pg-panel">
+                {autoDone ? (
+                  <p>You can't afford any city right now, so your build turn ends by itself.</p>
+                ) : (
+                  <details className="pg-pick">
+                    <summary>Or pick from a list</summary>
+                    <div className="pg-cities">
+                      {buildOptions.map((o) => (
+                        <button
+                          key={o.id}
+                          type="button"
+                          className="btn btn-small"
+                          aria-pressed={o.id === pick}
+                          onClick={() => setBuildPick(o.id)}
+                        >
+                          {cityName(o.id)} <b>{o.cost}</b>
+                        </button>
                       ))}
                     </div>
-                  )}
-                </div>
-              </section>
-
-              {game.status === "finished" && s.results && (
-                <section style={section}>
-                  <h3 style={{ margin: 0 }}>Final scores</h3>
-                  <p style={{ margin: 0 }}>
-                    Winner:{" "}
-                    <strong>
-                      {s.results.winners.map(nameOf).join(" and ")}
-                    </strong>
-                  </p>
-                  <table style={{ width: "100%", fontSize: 14 }}>
-                    <thead>
-                      <tr style={{ textAlign: "left" }}>
-                        <th>Player</th>
-                        <th>Can power</th>
-                        <th>Coins</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {s.results.scores.map((sc) => (
-                        <tr key={sc.id}>
-                          <td>{nameOf(sc.id)}</td>
-                          <td>{sc.capacity}</td>
-                          <td>{sc.money}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </section>
-              )}
-
-              {playing && seated && (
-                <>
-                  <AuctionPanel
-                    state={s}
-                    me={me}
-                    colorOf={colorOf}
-                    nameOf={nameOf}
-                    busy={busy}
-                    send={send}
-                  />
-                  <BuyResourcesPanel
-                    state={s}
-                    me={me}
-                    busy={busy}
-                    send={send}
-                  />
-                  {myTurn && s.phase === "resources" && (
-                    // The full market sits lower on the page, so show the prices beside the choice.
-                    <section style={section}>
-                      <h3 style={{ margin: 0, fontSize: 14 }}>Token prices</h3>
-                      <ResourceMarket
-                        compact
-                        spaces={s.resourceSpaces}
-                        supply={s.supply}
-                      />
-                    </section>
-                  )}
-
-                  {myTurn && s.phase === "build" && (
-                    <section style={section}>
-                      {autoDone ? (
-                        <div className="muted" style={{ fontSize: 13 }}>
-                          You can't afford any city right now, so your build
-                          turn ends automatically.
-                        </div>
-                      ) : (
-                        <>
-                          <div className="muted" style={{ fontSize: 13 }}>
-                            Click a city on the map (hover one to see its cost),
-                            or pick one here.
-                          </div>
-                          <div
-                            style={{
-                              display: "flex",
-                              gap: 8,
-                              flexWrap: "wrap",
-                            }}
-                          >
-                            <select
-                              value={pick}
-                              onChange={(e) => setBuildPick(e.target.value)}
-                            >
-                              {buildOptions.map((o) => (
-                                <option key={o.id} value={o.id}>
-                                  {cityName(o.id)} ({o.cost})
-                                </option>
-                              ))}
-                            </select>
-                            <button
-                              className="btn"
-                              disabled={busy || !pick}
-                              onClick={() =>
-                                send({ type: "buildCity", city: pick })
-                              }
-                            >
-                              Build
-                            </button>
-                          </div>
-                        </>
-                      )}
-                    </section>
-                  )}
-
-                  {myTurn && s.phase === "bureaucracy" && (
-                    <section style={section}>
-                      {autoPower ? (
-                        <div className="muted" style={{ fontSize: 13 }}>
-                          {myOwned.length === 0
-                            ? "You have no plants to run, so this step is skipped automatically."
-                            : "None of your plants has enough tokens to run, so this step is skipped automatically."}
-                        </div>
-                      ) : (
-                        <>
-                          <div className="muted" style={{ fontSize: 13 }}>
-                            {s.finalRound
-                              ? "Your best plants are selected. Tap a card to change it. Money doesn't count."
-                              : "Your best plants are selected. Tap a card to change it, then run."}
-                          </div>
-                          <div
-                            style={{
-                              display: "flex",
-                              gap: 10,
-                              flexWrap: "wrap",
-                            }}
-                          >
-                            {myOwned.map((op) => {
-                              const ok = runnable.includes(op.number);
-                              const on = runSelected.includes(op.number);
-                              return (
-                                <PlantCard
-                                  key={op.number}
-                                  n={op.number}
-                                  size="sm"
-                                  stored={storedTotal(op.stored)}
-                                  selected={on}
-                                  disabled={!ok || busy}
-                                  onClick={() =>
-                                    setRunPick({
-                                      key: turnKey,
-                                      plants: on
-                                        ? runSelected.filter(
-                                            (n) => n !== op.number,
-                                          )
-                                        : [...runSelected, op.number],
-                                    })
-                                  }
-                                  title={
-                                    ok
-                                      ? `Run plant ${op.number}`
-                                      : `Plant ${op.number} needs more tokens`
-                                  }
-                                />
-                              );
-                            })}
-                          </div>
-                          <div style={{ fontSize: 14 }}>
-                            Powers <strong>{runPowered}</strong> of{" "}
-                            {myCities.length} cities
-                          </div>
-                        </>
-                      )}
-                    </section>
-                  )}
-                </>
-              )}
-            </div>
-            <div className="pg-extra">
-              <section style={compactSection}>
-                <h3 style={{ margin: 0, fontSize: 15 }}>Log</h3>
-                <RecentLog log={s.log} colorOf={colorOf} />
-              </section>
-
-              <section style={{ ...section, padding: 10 }}>
-                <PowerGridRules />
-              </section>
-            </div>
-          </div>
-          <div className="pg-rail">
-            <section style={compactSection}>
-              <h3 style={{ margin: 0, fontSize: 15 }}>Players</h3>
-              <PlayersPanel
-                compact
-                state={s}
-                me={me}
-                nameOf={nameOf}
-                colorOf={colorOf}
-                renderExtra={(pid) => <IncomeChip state={s} pid={pid} />}
-              />
-            </section>
-            {seated && (
-              <section style={compactSection}>
-                <h3 style={{ margin: 0, fontSize: 15 }}>Payment table</h3>
-                <IncomePlanner state={s} pid={me} chartOnly />
+                    <button className="btn" disabled={busy || !pick} onClick={() => send({ type: "buildCity", city: pick })}>
+                      Build in {cityName(pick)} for {buildOptions.find((o) => o.id === pick)?.cost}
+                    </button>
+                  </details>
+                )}
               </section>
             )}
-          </div>
-        </aside>
-      </div>
+
+            {myTurn && s.phase === "bureaucracy" && (
+              <section className="pg-panel">
+                {autoPower ? (
+                  <p>
+                    {myOwned.length === 0
+                      ? "You have no plants to run, so this step is skipped."
+                      : "None of your plants has enough tokens to run, so this step is skipped."}
+                  </p>
+                ) : (
+                  <>
+                    <p>
+                      Your best plants are chosen; click one to change it. They power <strong>{runPowered}</strong> of your{" "}
+                      {myCities.length} cities.
+                    </p>
+                    <div className="pg-market-row">
+                      {myOwned.map((op) => {
+                        const ok = runnable.includes(op.number);
+                        const on = runSelected.includes(op.number);
+                        return (
+                          <PlantCard
+                            key={op.number}
+                            n={op.number}
+                            size="sm"
+                            stored={storedTotal(op.stored)}
+                            selected={on}
+                            disabled={!ok || busy}
+                            onClick={() =>
+                              setRunPick({
+                                key: turnKey,
+                                plants: on ? runSelected.filter((n) => n !== op.number) : [...runSelected, op.number],
+                              })
+                            }
+                            title={ok ? `Run plant ${op.number}` : `Plant ${op.number} needs more tokens`}
+                          />
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+              </section>
+            )}
+          </>
+        )}
+
+        {s.phase !== "auction" && myPlants}
+        {s.phase !== "auction" && !s.results && (
+          <details className="pg-more">
+            <summary>
+              Plant market
+              <span className="pg-tags">
+                {row.map((n) => (
+                  <PlantTag key={n} n={n} />
+                ))}
+              </span>
+            </summary>
+            {market}
+          </details>
+        )}
+        {seated && (
+          <details className="pg-more">
+            <summary>What cities pay</summary>
+            <IncomePlanner state={s} pid={me} chartOnly />
+          </details>
+        )}
+        <RecentLog log={s.log} limit={8} colorOf={colorOf} />
+      </aside>
+
+      <MomentStack moments={moments} />
+
+      {s.results && showResults && (
+        <ResultsDialog
+          title={
+            s.results.winners.length > 1
+              ? `${s.results.winners.map(nameOf).join(" and ")} tie!`
+              : s.results.winners[0] === me
+                ? "You win!"
+                : `${nameOf(s.results.winners[0])} wins!`
+          }
+          subtitle="Most cities powered in the last round wins. Coins break ties."
+          me={me}
+          columns={["Cities owned", "Coins"]}
+          totalLabel="Powered"
+          rows={s.results.scores.map((sc) => ({
+            id: sc.id,
+            name: nameOf(sc.id),
+            rank: s.results!.winners.includes(sc.id)
+              ? 1
+              : 1 + s.results!.scores.filter((o) => o.capacity > sc.capacity || (o.capacity === sc.capacity && o.money > sc.money)).length,
+            color: colorOf(sc.id),
+            total: sc.capacity,
+            cells: [sc.cities, sc.money],
+          }))}
+          onClose={() => setShowResults(false)}
+        />
+      )}
     </div>
   );
 }

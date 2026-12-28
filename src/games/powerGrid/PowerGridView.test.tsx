@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { GameRecord } from "../../types";
+import { CITIES } from "./map/map";
 import { PowerGridView } from "./PowerGridView";
 import { reduce } from "./rules";
 import { PowerGridState } from "./types";
@@ -57,7 +58,9 @@ describe("PowerGridView", () => {
     expect(html).toContain("Germany");
     expect(html).toContain("Your turn");
     expect(html).toContain("Auction");
-    expect(html).toContain("Hamburg");
+    // Regions are drawn at random; every city in one of them is named on the map.
+    const { regions } = game.state as PowerGridState;
+    for (const c of CITIES.filter((c) => regions.includes(c.region))) expect(html).toContain(`${c.name}: 0 of`);
   });
 
   it("renders the final scores once the game is over", () => {
@@ -80,7 +83,7 @@ describe("PowerGridView", () => {
       },
     });
     const html = render(finished, "alice");
-    expect(html).toContain("Final scores");
+    expect(html).toContain("Final results");
     expect(html).toContain("Game over");
   });
 });

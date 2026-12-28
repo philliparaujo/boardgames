@@ -1,14 +1,20 @@
 import { ReactNode, useEffect, useState } from "react";
 import { GameRecord } from "../../types";
+import { Moment, MomentStack, newEntries, useMoments, useStateChange } from "../../ui/Moments";
+import { ResultsDialog, useResults } from "../../ui/Results";
+import { GameMenu } from "../../ui/shell";
+import { useGameSounds } from "../../ui/useGameSounds";
+import { WaitingRoom } from "../../ui/WaitingRoom";
 import { GameViewProps } from "../types";
-import { CardView, Icon, Notation, ResourceList } from "./CardView";
+import { CardView, Icon, Notation, ResourceList, SYMBOLS } from "./CardView";
 import { CARD_INDEX } from "./cardIndex";
 import { cardData, eventData, EVENT_REWARDS, FARMS, JOURNEY_POINTS, riverData } from "./data";
 import "./everdellDuo.css";
 import { allLocs, other, playableCards, playVia, SEASONS, TRACK_END, WORKERS, workerProblem } from "./rules";
 import { RulesPanel } from "./RulesPanel";
 import { scorePlayer } from "./scoring";
-import { COLORS, DuoAction, DuoState, EventData, EventItem, Loc, Pending, RESOURCES, Track } from "./types";
+import { duoSounds, playDuoSound } from "./sounds";
+import { COLORS, DuoAction, DuoState, EventData, EventItem, Loc, Pending, RESOURCES, RiverData, Track } from "./types";
 
 const ITEM_TEXT: Partial<Record<EventItem, string>> = {
   resources: "of any resource",
@@ -35,9 +41,20 @@ function Requirement({ event }: { event: EventData }) {
     );
   }
   const need = event.need ?? {};
+  const kinds = Object.keys(need) as (keyof typeof need)[];
+  // The same number of many things reads as "2 of each".
+  if (kinds.length > 2 && kinds.every((k) => need[k] === need[kinds[0]]))
+    return (
+      <span className="duo-each" title={`${need[kinds[0]]} of each`}>
+        {need[kinds[0]]}×
+        {kinds.map((k) => (
+          <ItemIcon key={k} item={k} />
+        ))}
+      </span>
+    );
   return (
     <span>
-      {(Object.keys(need) as (keyof typeof need)[]).map((k) => (
+      {kinds.map((k) => (
         <span key={k} className="duo-count">
           {need[k]}
           <ItemIcon item={k} />
@@ -45,6 +62,55 @@ function Requirement({ event }: { event: EventData }) {
       ))}
     </span>
   );
+}
+
+const LOG_SHOWN = 3; // the latest moves; the rest are one click away
+
+const HARE = "#c8641b";
+const TORTOISE = "#2b7a55";
+
+// Events that are still guesses have a * after their name in the data; players don't need it.
+const plain = (text: string) => text.replace(/\*/g, "");
+
+// {symbols} as words, for text that can't hold icons: "{resin}{resin}" is "2 resin".
+export const inWords = (text: string) =>
+  plain(text).replace(/(\{[^}]+\})+/g, (run) => {
+    const count = new Map<string, number>();
+    for (const k of run.slice(1, -1).split("}{")) count.set(k, (count.get(k) ?? 0) + 1);
+    return Array.from(count, ([k, n]) => (k === ">" ? "for" : `${n > 1 ? `${n} ` : ""}${SYMBOLS[k]?.label ?? k}`)).join(" + ");
+  });
+
+// What each place does, in plain words.
+const FARM_HELP = [
+  "Gain 3 twigs.",
+  "Gain 2 resin or 2 berries.",
+  "Draw a card from the deck and gain 1 of any resource.",
+  "Take a card from the Meadow and gain 1 Occupied token.",
+];
+const RIVER_HELP: Record<string, string> = {
+  greenCity: "Activate 2 different green cards in your city.",
+  greenMeadow: "Activate 2 different green cards in the Meadow.",
+  copyWorker: "Use any location that already has a worker on it, except Events.",
+  twoFarms: "Discard a card to use 2 different Farms.",
+  deckPlay: "Draw a card from the deck, then play a card for 1 resource less.",
+  meadowPlay: "Take a card from the Meadow, then play a card for 1 resource less.",
+  play: "Play a card for 2 resources less.",
+  trade: "Pay 1 of any resource to gain 3 of any resource.",
+};
+const riverHelp = (tile: RiverData) => (tile.effect && RIVER_HELP[tile.effect]) || `Gain ${inWords(tile.text)}.`;
+
+// What a player gained or spent between two states, such as "+2 berry, +1 point".
+export function gains(prev: DuoState, next: DuoState, p: string): string {
+  const [a, b] = [prev.players[p], next.players[p]];
+  const parts: [number, string, string][] = [
+    ...RESOURCES.map((r): [number, string, string] => [b.resources[r] - a.resources[r], r, r]),
+    [b.points - a.points, "point", "points"],
+    [b.hand.length - a.hand.length, "card", "cards"],
+  ];
+  return parts
+    .filter(([n]) => n > 0)
+    .map(([n, one, many]) => `+${n} ${n === 1 ? one : many}`)
+    .join(", ");
 }
 
 export function EverdellDuoView({ game: rawGame, playerId, onAction }: GameViewProps) {
@@ -60,12 +126,19 @@ export function EverdellDuoView({ game: rawGame, playerId, onAction }: GameViewP
   const [ticked, setTicked] = useState<string[]>([]);
   // Start option: keep running scores hidden until the game ends.
   const [hideScores, setHideScores] = useState(true);
+  // The location about to get a worker, until it's confirmed.
+  const [placing, setPlacing] = useState<Loc | null>(null);
+  const [allLog, setAllLog] = useState(false);
+  const { moments, push } = useMoments({ replace: true });
+  const { muted, toggleMute } = useGameSounds(game.state, playerId, duoSounds, playDuoSound);
+  const [showResults, setShowResults] = useResults(!!game.state?.results, 900);
 
   // A selection only makes sense for the position it was made in.
   useEffect(() => {
     setSelected(null);
     setTrade(null);
     setTicked([]);
+    setPlacing(null);
   }, [game.version]);
 
   async function send(action: DuoAction) {
@@ -82,40 +155,46 @@ export function EverdellDuoView({ game: rawGame, playerId, onAction }: GameViewP
 
   const nameOf = (id: string) => game.players.find((p) => p.id === id)?.name ?? id;
 
+  useStateChange(game.state, (prev, next) => {
+    const news: Moment[] = [];
+    if (next.season !== prev.season)
+      news.push({ text: `${SEASONS[next.season]} begins`, detail: "Workers come home, and the River changes", tone: "good" });
+    const rival = other(next, next.players[playerId] ? playerId : next.hare);
+    const theirs = newEntries(prev.log, next.log).filter((l) => l.by === rival);
+    const last = theirs[theirs.length - 1];
+    if (last)
+      news.push({
+        text: `${nameOf(rival)} ${inWords(last.text)}`,
+        detail: gains(prev, next, rival) || undefined,
+        color: rival === next.hare ? HARE : TORTOISE,
+      });
+    const mine = next.players[playerId] ? gains(prev, next, playerId) : "";
+    if (mine) news.push({ text: `You: ${mine}`, tone: "good" });
+    const up = (x: DuoState) => (x.pending ? x.pending.player : x.current);
+    if (up(next) === playerId && up(prev) !== playerId) news.push({ text: next.pending ? "Your choice" : "Your turn", tone: "turn" });
+    push(...news);
+  });
+
   const s = game.state;
   if (game.status === "waiting" || !s) {
     return (
-      <section className="panel" style={{ maxWidth: 520 }}>
-        <h2>Everdell Duo: Competitive mode</h2>
-        <p className="muted">
-          Two players, each building their own city. The highest score wins. Who plays the Hare and who plays the Tortoise is picked at random. Events marked * are placeholders.
-        </p>
-        <ul>
-          {game.players.map((p) => (
-            <li key={p.id}>{p.name}</li>
-          ))}
-        </ul>
-        {playerId === game.createdBy ? (
-          <>
-            <p>
-              <label>
-                <input type="checkbox" checked={hideScores} onChange={(e) => setHideScores(e.target.checked)} /> Hide
-                scores until the end of the game
-              </label>
-            </p>
-            <button
-              className="btn btn-primary"
-              disabled={busy || game.players.length !== 2}
-              onClick={() => send({ type: "start", hideScores })}
-            >
-              {game.players.length === 2 ? "Start game" : "Waiting for a second player"}
-            </button>
-          </>
-        ) : (
-          <p className="muted">Waiting for the host to start.</p>
-        )}
-        {error && <p role="alert">{error}</p>}
-      </section>
+      <WaitingRoom
+        game={game}
+        playerId={playerId}
+        title="Everdell Duo"
+        about="Competitive mode: each player builds their own woodland city over four seasons, and the highest score wins. Who plays the Hare and who plays the Tortoise is random."
+        minPlayers={2}
+        rules={<RulesPanel />}
+        busy={busy}
+        error={error}
+        onStart={() => send({ type: "start", hideScores })}
+        options={
+          <label className="duo-option">
+            <input type="checkbox" checked={hideScores} onChange={(e) => setHideScores(e.target.checked)} />
+            Hide scores until the end of the game
+          </label>
+        }
+      />
     );
   }
 
@@ -161,6 +240,29 @@ export function EverdellDuoView({ game: rawGame, playerId, onAction }: GameViewP
       </span>
     ));
 
+  // Placing a worker can't be taken back, so the first click only picks the place.
+  const aim = (loc: Loc) => {
+    setSelected(null);
+    setTrade(null);
+    setPlacing(placing === loc ? null : loc);
+  };
+
+  // What a location is called and does, in words.
+  const placeName = (loc: Loc) => {
+    const [kind, at] = loc.split(":");
+    if (kind === "card") return cardData(at).name;
+    if (kind === "event") return plain(eventData(s.events[Number(at)].id).name);
+    return kind === "farm" ? "Farm" : "River";
+  };
+  const helpFor = (loc: Loc) => {
+    const [kind, at] = loc.split(":");
+    if (kind === "farm") return FARM_HELP[Number(at)];
+    if (kind === "river") return riverHelp(riverData(s.river[Number(at)]));
+    if (kind === "event")
+      return `Worth ${eventData(s.events[Number(at)].id).points} points at the end, plus a reward now: ${inWords(EVENT_REWARDS[Number(at)])}.`;
+    return CARD_INDEX[at];
+  };
+
   const location = (loc: Loc, className: string, content: ReactNode) => {
     const choosing = offered(loc);
     const problem = me ? workerProblem(s, me, loc) : "You're not playing";
@@ -169,10 +271,10 @@ export function EverdellDuoView({ game: rawGame, playerId, onAction }: GameViewP
       <button
         key={loc}
         type="button"
-        className={`duo-loc ${className} ${open ? "is-open" : ""} ${ticked.indexOf(loc) !== -1 ? "is-ticked" : ""}`}
+        className={`duo-loc ${className} ${open ? "is-open" : ""} ${ticked.indexOf(loc) !== -1 || placing === loc ? "is-ticked" : ""}`}
         disabled={!open}
-        title={choosing ? "Choose this location" : (problem ?? "Place a worker here")}
-        onClick={() => (choosing ? pick(loc) : send({ type: "placeWorker", loc }))}
+        title={`${helpFor(loc)} ${choosing ? "Choose this location." : problem ? `${problem}.` : "Click to place a worker here."}`}
+        onClick={() => (choosing ? pick(loc) : aim(loc))}
       >
         {content}
         {workersAt(loc)}
@@ -181,6 +283,7 @@ export function EverdellDuoView({ game: rawGame, playerId, onAction }: GameViewP
   };
 
   const toggle = (id: string) => {
+    setPlacing(null);
     if (trade && me && s.players[me].hand.indexOf(id) !== -1) {
       setTrade(trade.indexOf(id) !== -1 ? trade.filter((t) => t !== id) : [...trade, id]);
     } else {
@@ -198,12 +301,12 @@ export function EverdellDuoView({ game: rawGame, playerId, onAction }: GameViewP
             key={id}
             id={id}
             marks={
-              (touches(s.sun, i) || touches(s.moon, i)) && (
+              touches(s.sun, i) || touches(s.moon, i) ? (
                 <>
                   {touches(s.sun, i) && <span title="By the Sun: can be played from the Meadow">☀️</span>}
                   {touches(s.moon, i) && <span title="By the Moon: can be played from the Meadow">🌙</span>}
                 </>
-              )
+              ) : undefined
             }
             selected={selected === id || ticked.indexOf(id) !== -1}
             highlight={offered(id) || playable.indexOf(id) !== -1}
@@ -220,12 +323,9 @@ export function EverdellDuoView({ game: rawGame, playerId, onAction }: GameViewP
   );
 
   const city = (p: string) => (
-    <section className="panel duo-panel">
-      <h3>
-        {p === me ? "Your city" : `${nameOf(p)}'s city`}
-      </h3>
-      {s.players[p].city.length === 0 && <p className="muted">No cards yet.</p>}
-      <div className="duo-cards">
+    <>
+      {s.players[p].city.length === 0 && <p className="duo-empty">No cards in the city yet.</p>}
+      <div className="duo-city">
         {[...s.players[p].city]
           .sort((a, b) => COLORS.indexOf(cardData(a).color) - COLORS.indexOf(cardData(b).color))
           .map((id) => {
@@ -237,7 +337,7 @@ export function EverdellDuoView({ game: rawGame, playerId, onAction }: GameViewP
             const stored = id === "storehouse" && RESOURCES.some((r) => s.storehouse[r] > 0);
             const extras = [
               ...workersAt(loc),
-              s.housed.indexOf(id) !== -1 && <span key="h">🚪 Occupied</span>,
+              s.housed.indexOf(id) !== -1 && <span key="h" title="Holds an Occupied token">🚪</span>,
               s.cardPoints[id] > 0 && (
                 <span key="p" className="duo-count">
                   {s.cardPoints[id]}
@@ -246,22 +346,22 @@ export function EverdellDuoView({ game: rawGame, playerId, onAction }: GameViewP
               ),
               stored && <ResourceList key="s" value={s.storehouse} />,
               under > 0 && <span key="u">{under} beneath</span>,
-              canVisit && <strong key="v">Place worker</strong>,
+              canVisit && !choice && <span key="v">🐾 Place worker</span>,
             ].filter((x) => x);
             return (
               <CardView
                 key={id}
                 id={id}
-                selected={!!choice && ticked.indexOf(choice) !== -1}
+                selected={(!!choice && ticked.indexOf(choice) !== -1) || placing === loc}
                 highlight={!!choice || canVisit}
-                onClick={choice ? () => pick(choice) : canVisit ? () => send({ type: "placeWorker", loc }) : undefined}
+                onClick={choice ? () => pick(choice) : canVisit ? () => aim(loc) : undefined}
               >
                 {extras.length > 0 ? extras : undefined}
               </CardView>
             );
           })}
       </div>
-    </section>
+    </>
   );
 
   const pickButtons = (from: string) =>
@@ -270,148 +370,304 @@ export function EverdellDuoView({ game: rawGame, playerId, onAction }: GameViewP
         key={move}
         className="btn btn-small"
         disabled={!canAct || s[move] >= TRACK_END}
+        title={s[move] >= TRACK_END ? `The ${move === "sun" ? "Sun" : "Moon"} has reached the end of the path` : undefined}
         onClick={() => send({ type: "pickCard", from, move })}
       >
         {from === "deck" ? "Draw" : "Take"}, moves {move === "sun" ? "☀️" : "🌙"}
       </button>
     ));
 
-  const turnLine = s.results
-    ? "Game over"
-    : s.pending
-      ? myChoice
-        ? "Your choice"
-        : `Waiting for ${nameOf(s.pending.player)} to choose`
-      : myTurn
-        ? "Your turn"
-        : `${nameOf(s.current ?? "")}'s turn`;
+  const cardOptions = myChoice ? myChoice.options.filter((o) => o.card && !onBoard.has(o.id)) : [];
+  const left = (track: Track) => TRACK_END - s[track];
+
+  const actions = !me ? (
+    <p role="status">{s.results ? "The game is over." : `You're watching. ${nameOf(s.pending?.player ?? s.current ?? "")} is playing.`}</p>
+  ) : s.results ? (
+    <>
+      <p role="status">The game is over.</p>
+      <button className="btn btn-primary" onClick={() => setShowResults(true)}>
+        See results
+      </button>
+    </>
+  ) : myChoice ? (
+    <ChoicePanel
+      pending={myChoice}
+      onBoard={onBoard}
+      ticked={ticked}
+      onPick={pick}
+      busy={busy}
+      canCancel={!!s.turn?.canCancel && s.turn.by === me}
+      onChoose={(ids) => send({ type: "choose", ids })}
+      onCancel={() => send({ type: "cancel" })}
+    />
+  ) : s.pending ? (
+    <p role="status">Waiting for {nameOf(s.pending.player)} to choose</p>
+  ) : !myTurn ? (
+    <p role="status">Waiting for {nameOf(s.current ?? "")} to play</p>
+  ) : trade ? (
+    <>
+      <p role="status">
+        <strong>Trade cards.</strong> Pick cards from your hand: every 2 become 1 resource. It doesn't use your turn.
+      </p>
+      <button
+        className="btn btn-primary"
+        disabled={!canAct || trade.length === 0 || trade.length % 2 !== 0}
+        onClick={() => send({ type: "tradeCards", cards: trade })}
+      >
+        Discard {trade.length} for {Math.floor(trade.length / 2)}
+      </button>
+      <button className="btn" onClick={() => setTrade(null)}>
+        Back
+      </button>
+    </>
+  ) : placing ? (
+    <>
+      <p role="status">
+        <strong>{placeName(placing)}.</strong> {helpFor(placing)}
+      </p>
+      <button className="btn btn-primary" disabled={!canAct} onClick={() => send({ type: "placeWorker", loc: placing })}>
+        Place worker, moves ☀️
+      </button>
+      <button className="btn" onClick={() => setPlacing(null)}>
+        Back
+      </button>
+    </>
+  ) : selected ? (
+    <>
+      <p role="status">
+        <strong>{cardData(selected).name}.</strong> {CARD_INDEX[selected]}
+        {playable.indexOf(selected) === -1 && (
+          <em> You can't play it now: check its cost{s.meadow.indexOf(selected) !== -1 && ", and that it touches the Sun or Moon"}.</em>
+        )}
+        {special(selected) && <em> You can't pay its cost, but you can play it using {via[selected].join(" or ")}.</em>}
+      </p>
+      <button
+        className="btn btn-primary"
+        disabled={!canAct || playable.indexOf(selected) === -1}
+        onClick={() => send({ type: "playCard", card: selected })}
+      >
+        Play, moves 🌙
+      </button>
+      {s.meadow.indexOf(selected) !== -1 && pickButtons(selected)}
+    </>
+  ) : (
+    <>
+      <p role="status">
+        <strong>Your turn.</strong> Place a worker, play a card, or draw.
+      </p>
+      {pickButtons("deck")}
+      <button className="btn btn-small" disabled={!canAct || s.players[viewer].hand.length < 2} onClick={() => setTrade([])}>
+        Trade 2 cards for 1 resource
+      </button>
+    </>
+  );
 
   return (
-    <div className="duo">
-      <div className="duo-main">
-        <section className={`panel duo-panel duo-board is-${SEASONS[s.season].toLowerCase()}`}>
-          <div className="duo-status">
+    <div className={`duo is-${SEASONS[s.season].toLowerCase()}`}>
+      <section className="duo-board" aria-label="Board">
+        <h3 className="duo-caption">
+          Events <small>Place a worker on one once you meet what it asks for</small>
+        </h3>
+        <div className="duo-events">
+          {s.events.map((slot, i) => {
+            const e = eventData(slot.id);
+            return location(
+              `event:${i}`,
+              slot.claimedBy ? "duo-event is-claimed" : "duo-event",
+              <>
+                <strong title={e.source === "placeholder" ? "Not checked against the real tile" : undefined}>
+                  <span className="duo-card-points" title={`${e.points} points`}>
+                    {e.points}
+                  </span>{" "}
+                  {plain(e.name)}
+                </strong>
+                {slot.claimedBy ? <span title={`Achieved by ${nameOf(slot.claimedBy)}`}>✓ {nameOf(slot.claimedBy)}</span> : <Requirement event={e} />}
+                {!slot.claimedBy && (
+                  <span title="What you gain at once for achieving it">
+                    Reward <Notation text={EVENT_REWARDS[i]} />
+                  </span>
+                )}
+              </>,
+            );
+          })}
+          <div className="duo-journey" title="Not a location: no worker goes here. Scored at the end of the game, unless tied.">
             <strong>
-              {SEASONS[s.season]}
+              <span className="duo-card-points">{JOURNEY_POINTS}</span> Journey
             </strong>
-            <span className="duo-turn" role="status">
-              {turnLine}
-            </span>
-            <span className="muted">
-              Deck {s.deck.length} · Discard {s.discard.length}
-            </span>
+            <span title="Most cards in hand and city combined when the game ends">Most cards at the end</span>
           </div>
+        </div>
 
-          <h4 className="duo-section-title">
-            Events <small>Place a worker on one once you meet its requirement</small>
-          </h4>
-          <div className="duo-events">
-            {s.events.map((slot, i) => {
-              const e = eventData(slot.id);
-              return location(
-                `event:${i}`,
-                slot.claimedBy ? "duo-event is-claimed" : "duo-event",
-                <>
-                  <strong>
-                    <span className="duo-card-points" title={`${e.points} points`}>{e.points}</span> {e.name}
-                  </strong>
-                  {slot.claimedBy ? <span>Achieved by {nameOf(slot.claimedBy)}</span> : <Requirement event={e} />}
-                  <small>
-                    Reward: <Notation text={EVENT_REWARDS[i]} />
-                  </small>
-                </>,
-              );
-            })}
-            <div className="duo-journey" title="Not a location: no worker goes here. Scored at the end of the game, unless tied.">
-              <strong>
-                🏁 <span className="duo-card-points" title={`${JOURNEY_POINTS} points`}>{JOURNEY_POINTS}</span> Journey
-              </strong>
-              <span>Most cards in hand + city</span>
-              <small>No worker · scored at game end</small>
-            </div>
-          </div>
-
-          <h4 className="duo-section-title">
-            Locations <small>Each holds one worker</small>
-          </h4>
-          <div className="duo-places">
-            <div className="duo-place-group">
-              <h5>River <small>New tiles each season</small></h5>
-              <div className="duo-place-row is-river">
-                {s.river.map((id, i) =>
-                  location(
-                    `river:${i}`,
-                    "duo-river",
-                    <span>
-                      <Notation text={riverData(id).text} />
-                    </span>,
-                  ),
-                )}
-              </div>
-            </div>
-            <div className="duo-place-group">
-              <h5>Farms <small>The same all game</small></h5>
-              <div className="duo-place-row is-farm">
-                {FARMS.map((text, i) =>
-                  location(
-                    `farm:${i}`,
-                    "duo-farm",
-                    <span>
-                      <Notation text={text} />
-                    </span>,
-                  ),
-                )}
-              </div>
-            </div>
-          </div>
-
-          <h4 className="duo-section-title">
-            Meadow{" "}
-            <small>
-              You can draw any card from the Meadow, and play any card "by the Sun" ☀️ or "by the Moon" 🌙.
-            </small>
-          </h4>
-          <div className="duo-meadow">
-            {meadowRow(0)}
-            <div
-              className="duo-track"
-              role="img"
-              aria-label={`Sun at space ${s.sun + 1} of ${TRACK_END + 1}, Moon at space ${s.moon + 1} of ${TRACK_END + 1}`}
-            >
-              {Array.from({ length: TRACK_END + 1 }, (_, i) => (
-                <span
-                  key={i}
-                  className={`duo-space ${s.sun === i ? "has-sun" : ""} ${s.moon === i ? "has-moon" : ""}`}
-                  title={i === TRACK_END ? "End of the path" : undefined}
-                >
-                  {s.sun === i && <span title="Sun: moves when a worker is placed">☀️</span>}
-                  {s.moon === i && <span title="Moon: moves when a card is played">🌙</span>}
-                  {s.sun !== i && s.moon !== i && (i === TRACK_END ? "🏁" : "")}
-                </span>
-              ))}
-            </div>
-            {meadowRow(1)}
-          </div>
-          <div className="duo-track-legend">
-            <span>
-              ☀️ <strong>Sun</strong> moves when a worker is placed:{" "}
-              {s.sun >= TRACK_END ? "at the end, no more workers this season" : `${TRACK_END - s.sun} moves left`}
-            </span>
-            <span>
-              🌙 <strong>Moon</strong> moves when a card is played:{" "}
-              {s.moon >= TRACK_END ? "at the end, no more cards this season" : `${TRACK_END - s.moon} moves left`}
-            </span>
-            <span className="muted">Move either one when drawing a card from the Meadow.</span>
-          </div>
-
-        </section>
-
-        {me && (
-          <section className="panel duo-panel">
+        <div className="duo-places">
+          <div className="duo-group is-river">
             <h3>
-              Your hand <small className="muted">({s.players[me].hand.length})</small>
+              River <small>new tiles each season</small>
             </h3>
-            <div className="duo-cards">
+            {s.river.map((id, i) =>
+              location(
+                `river:${i}`,
+                "duo-place",
+                <span>
+                  <Notation text={riverData(id).text} />
+                </span>,
+              ),
+            )}
+          </div>
+          <div className="duo-group is-farm">
+            <h3>
+              Farms <small>the same all game</small>
+            </h3>
+            {FARMS.map((text, i) =>
+              location(
+                `farm:${i}`,
+                "duo-place",
+                <span>
+                  <Notation text={text} />
+                </span>,
+              ),
+            )}
+          </div>
+        </div>
+
+        <h3 className="duo-caption">
+          Meadow <small>Take any card, or play one that's by the Sun ☀️ or Moon 🌙</small>
+        </h3>
+        <div className="duo-meadow">
+          {meadowRow(0)}
+          <div
+            className="duo-track"
+            role="img"
+            aria-label={`Sun at space ${s.sun + 1} of ${TRACK_END + 1}, Moon at space ${s.moon + 1} of ${TRACK_END + 1}`}
+          >
+            {Array.from({ length: TRACK_END + 1 }, (_, i) => (
+              <span
+                key={i}
+                className={`duo-space ${s.sun === i ? "has-sun" : ""} ${s.moon === i ? "has-moon" : ""}`}
+                title={i === TRACK_END ? "End of the path" : undefined}
+              >
+                {s.sun === i && <span title="Sun: moves when a worker is placed">☀️</span>}
+                {s.moon === i && <span title="Moon: moves when a card is played">🌙</span>}
+                {s.sun !== i && s.moon !== i && (i === TRACK_END ? "🏁" : "")}
+              </span>
+            ))}
+          </div>
+          {meadowRow(1)}
+        </div>
+        <p className="duo-key">
+          <span>
+            ☀️ moves when a worker is placed: <b>{left("sun")} left</b>
+          </span>
+          <span>
+            🌙 moves when a card is played: <b>{left("moon")} left</b>
+          </span>
+          <span>Drawing a card moves either one. At the end of both, the season ends.</span>
+        </p>
+      </section>
+
+      <aside className="duo-side">
+        <header className="duo-season">
+          <h2>{SEASONS[s.season]}</h2>
+          <span>
+            {s.deck.length} in deck, {s.discard.length} discarded
+          </span>
+          <GameMenu rules={<RulesPanel />} muted={muted} onToggleMute={toggleMute} />
+        </header>
+
+        {[viewer, foe].map((p) => {
+          const x = s.players[p];
+          const free = WORKERS - s.workers.filter((w) => w.player === p).length;
+          const animal = p === s.hare ? "🐇" : "🐢";
+          const moving = !s.results && (s.pending?.player ?? s.current) === p;
+          return (
+            <section
+              key={p}
+              className={`duo-player${moving ? " is-current" : ""}`}
+              style={{ ["--duo-pc" as string]: p === s.hare ? HARE : TORTOISE }}
+              aria-label={nameOf(p)}
+            >
+              <header>
+              <h3>
+                {nameOf(p)}
+                {p === me ? " (you)" : ""}
+                {moving && <em className="duo-turn">{p === me ? "Your turn" : "Playing now"}</em>}
+                {(s.results || !s.hideScores) && (
+                  <span title="Everything that would count if the game ended now, including purple bonuses and Events">
+                    {scorePlayer(s, p).total} points
+                  </span>
+                )}
+              </h3>
+              <div className="duo-supply">
+                <span className="duo-free" role="img" aria-label={`${free} of ${WORKERS} workers left this season`} title={`${free} of ${WORKERS} workers left this season`}>
+                  {Array.from({ length: WORKERS }, (_, i) => (
+                    <i key={i} className={i < free ? "" : "is-out"}>
+                      {animal}
+                    </i>
+                  ))}
+                </span>
+                <ResourceList value={x.resources} all />
+                <span className="duo-count">
+                  {x.points}
+                  <Icon name="coin" label="point tokens" />
+                </span>
+                <span className="duo-count" title="Occupied tokens">
+                  {x.occupied}🚪
+                </span>
+                <span className="duo-count">
+                  {x.hand.length}
+                  <Icon name="card" label="cards in hand" />
+                </span>
+              </div>
+              </header>
+              {city(p)}
+            </section>
+          );
+        })}
+
+        <section className="duo-log" aria-label="Game log">
+          <h3>
+            Log
+            {s.log.length > LOG_SHOWN && (
+              <button type="button" onClick={() => setAllLog(!allLog)}>
+                {allLog ? "Show less" : "Show all"}
+              </button>
+            )}
+          </h3>
+          <ol className={allLog ? "is-all" : undefined}>
+            {[...s.log]
+              .reverse()
+              .slice(0, allLog ? undefined : LOG_SHOWN)
+              .map((entry, i) => (
+                <li key={s.log.length - i}>
+                  {entry.by ? (
+                    <>
+                      <strong>{nameOf(entry.by)}</strong> <Notation text={plain(entry.text)} />
+                    </>
+                  ) : (
+                    <em>
+                      <Notation text={plain(entry.text)} />
+                    </em>
+                  )}
+                </li>
+              ))}
+          </ol>
+        </section>
+      </aside>
+
+      <section className={`duo-dock${myChoice || myTurn ? " is-turn" : ""}`} aria-label="Your hand and actions">
+        <div className="duo-actions">
+          {actions}
+          {error && <p role="alert">{error}</p>}
+        </div>
+        {cardOptions.length > 0 ? (
+          <div className="duo-hand duo-options">
+            {cardOptions.map((o) => (
+              <CardView key={o.id} id={o.card!} selected={ticked.indexOf(o.id) !== -1} highlight onClick={() => pick(o.id)} />
+            ))}
+          </div>
+        ) : (
+          me && (
+            <div className="duo-hand">
+              {s.players[me].hand.length === 0 && <p>Your hand is empty.</p>}
               {s.players[me].hand.map((id) => (
                 <CardView
                   key={id}
@@ -425,185 +681,35 @@ export function EverdellDuoView({ game: rawGame, playerId, onAction }: GameViewP
                 </CardView>
               ))}
             </div>
-          </section>
+          )
         )}
-        {city(viewer)}
-        {city(foe)}
-      </div>
+      </section>
 
-      <div className="duo-side">
-        {error && <p role="alert">{error}</p>}
+      <MomentStack moments={moments} />
 
-        {s.results && (
-          <section className="panel duo-panel">
-            <h3>
-              {s.results.winners.length > 1 ? "It's a tie!" : `${nameOf(s.results.winners[0])} wins!`}
-            </h3>
-            <table className="duo-scores">
-              <thead>
-                <tr>
-                  <th />
-                  {s.results.scores.map((r) => (
-                    <th key={r.id}>{nameOf(r.id)}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {(
-                  [
-                    ["Cards", "cards"],
-                    ["Purple cards", "purple"],
-                    ["Point tokens", "tokens"],
-                    ["Events", "events"],
-                    ["Journey", "journey"],
-                    ["Total", "total"],
-                  ] as const
-                ).map(([label, key]) => (
-                  <tr key={key}>
-                    <th>{label}</th>
-                    {s.results!.scores.map((r) => (
-                      <td key={r.id}>{r[key]}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-        )}
-
-        {myChoice && (
-          <section className="panel duo-panel duo-choice">
-            <ChoicePanel
-              pending={myChoice}
-              onBoard={onBoard}
-              ticked={ticked}
-              onPick={pick}
-              busy={busy}
-              canCancel={!!s.turn?.canCancel && s.turn.by === me}
-              onChoose={(ids) => send({ type: "choose", ids })}
-              onCancel={() => send({ type: "cancel" })}
-            />
-          </section>
-        )}
-
-        {myTurn && (
-          <section className="panel duo-panel duo-actions">
-            <h3>Your turn</h3>
-            {trade ? (
-              <>
-                <p>Choose cards in your hand: 1 resource for every 2 cards. This doesn't use up your turn.</p>
-                <div className="duo-buttons">
-                  <button
-                    className="btn btn-primary btn-small"
-                    disabled={!canAct || trade.length === 0 || trade.length % 2 !== 0}
-                    onClick={() => send({ type: "tradeCards", cards: trade })}
-                  >
-                    Discard {trade.length} for {Math.floor(trade.length / 2)}
-                  </button>
-                  <button className="btn btn-small" onClick={() => setTrade(null)}>
-                    Back
-                  </button>
-                </div>
-              </>
-            ) : selected ? (
-              <>
-                <p>
-                  <strong>{cardData(selected).name}</strong>: {CARD_INDEX[selected]}
-                </p>
-                <div className="duo-buttons">
-                  <button
-                    className="btn btn-primary btn-small"
-                    disabled={!canAct || playable.indexOf(selected) === -1}
-                    onClick={() => send({ type: "playCard", card: selected })}
-                  >
-                    Play, moves 🌙
-                  </button>
-                  {s.meadow.indexOf(selected) !== -1 && pickButtons(selected)}
-                </div>
-                {playable.indexOf(selected) === -1 && (
-                  <p className="muted">You can't play this now: check its cost, and that it touches the Sun or Moon.</p>
-                )}
-                {special(selected) && (
-                  <p className="muted">You can't pay its cost, but you can play it using {via[selected].join(" or ")}.</p>
-                )}
-              </>
-            ) : (
-              <>
-                <p className="muted">
-                  Click a location to place a worker, or a card to play or take it.
-                </p>
-                <div className="duo-buttons">
-                  {pickButtons("deck")}
-                  <button
-                    className="btn btn-small"
-                    disabled={!canAct || s.players[viewer].hand.length < 2}
-                    onClick={() => setTrade([])}
-                  >
-                    Discard 2 for a resource
-                  </button>
-                </div>
-              </>
-            )}
-          </section>
-        )}
-
-        {[viewer, foe].map((p) => {
-          const x = s.players[p];
-          return (
-            <section key={p} className={`panel duo-panel ${(s.pending?.player ?? s.current) === p ? "is-current" : ""}`}>
-              <h3>
-                {p === s.hare ? "🐇" : "🐢"} {nameOf(p)}
-                {p === me && " (you)"}{" "}
-                <small className="muted" title="Workers not yet placed this season">
-                  · {WORKERS - s.workers.filter((w) => w.player === p).length}/{WORKERS} {p === s.hare ? "🐇" : "🐢"} left
-                </small>
-              </h3>
-              <div className="duo-supply">
-                <ResourceList value={x.resources} all />
-                <span className="duo-count">
-                  {x.points}
-                  <Icon name="coin" label="point tokens" />
-                </span>
-                <span className="duo-count" title="Occupied tokens">
-                  {x.occupied} 🚪
-                </span>
-                <span className="duo-count">
-                  {x.hand.length}
-                  <Icon name="card" label="cards in hand" />
-                </span>
-              </div>
-              {(s.results || !s.hideScores) && (
-                <p className="muted" title="Everything that would count if the game ended now, including purple bonuses and Events">
-                  Score: <strong>{scorePlayer(s, p).total}</strong>
-                </p>
-              )}
-            </section>
-          );
-        })}
-
-        <section className="panel duo-panel">
-          <h3>Log</h3>
-          <ol className="duo-log">
-            {[...s.log].reverse().map((entry, i) => (
-              <li key={s.log.length - i}>
-                {entry.by ? (
-                  <>
-                    <strong>{nameOf(entry.by)}</strong> <Notation text={entry.text} />
-                  </>
-                ) : (
-                  <em>
-                    <Notation text={entry.text} />
-                  </em>
-                )}
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section className="panel duo-panel">
-          <RulesPanel />
-        </section>
-      </div>
+      {s.results && showResults && (
+        <ResultsDialog
+          title={
+            s.results.winners.length > 1
+              ? "It's a tie!"
+              : s.results.winners[0] === me
+                ? "You win!"
+                : `${nameOf(s.results.winners[0])} wins!`
+          }
+          subtitle="Four seasons, two cities. Purple cards score for what's around them."
+          me={me}
+          columns={["Cards", "Purple", "Tokens", "Events", "Journey"]}
+          rows={s.results.scores.map((r) => ({
+            id: r.id,
+            name: nameOf(r.id),
+            rank: s.results!.winners.includes(r.id) ? 1 : 2,
+            color: r.id === s.hare ? HARE : TORTOISE,
+            total: r.total,
+            cells: [r.cards, r.purple, r.tokens, r.events, r.journey],
+          }))}
+          onClose={() => setShowResults(false)}
+        />
+      )}
     </div>
   );
 }
@@ -623,56 +729,44 @@ interface ChoicePanelProps {
 function ChoicePanel({ pending, onBoard, ticked, onPick, busy, canCancel, onChoose, onCancel }: ChoicePanelProps) {
   const { options, min, max } = pending;
   const single = max === 1;
-  const here = options.filter((o) => !onBoard.has(o.id));
-  const elsewhere = options.length - here.length;
+  const buttons = options.filter((o) => !onBoard.has(o.id) && !o.card);
+  const elsewhere = options.some((o) => onBoard.has(o.id));
 
   return (
     <>
-      <h3>
-        <Notation text={pending.prompt} />
-      </h3>
-      {elsewhere > 0 && <p className="muted">Click a highlighted card or location on the board.</p>}
-      {here.length > 0 && (
-        <div className="duo-options">
-          {here.map((o) =>
-            o.card ? (
-              <CardView key={o.id} id={o.card} selected={ticked.indexOf(o.id) !== -1} onClick={() => onPick(o.id)} />
-            ) : (
-              <button
-                key={o.id}
-                type="button"
-                className={`btn btn-small ${ticked.indexOf(o.id) !== -1 ? "btn-primary" : ""}`}
-                aria-pressed={single ? undefined : ticked.indexOf(o.id) !== -1}
-                disabled={busy}
-                onClick={() => onPick(o.id)}
-              >
-                <Notation text={o.label} />
-              </button>
-            ),
-          )}
-        </div>
+      <p role="status">
+        <strong>
+          <Notation text={pending.prompt} />
+        </strong>{" "}
+        {elsewhere && "Click a highlighted card or location on the board."}
+      </p>
+      {buttons.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          className={`btn duo-choice ${ticked.indexOf(o.id) !== -1 ? "is-on" : ""}`}
+          aria-pressed={single ? undefined : ticked.indexOf(o.id) !== -1}
+          disabled={busy}
+          onClick={() => onPick(o.id)}
+        >
+          <Notation text={o.label} />
+        </button>
+      ))}
+      {!single && (
+        <button className="btn btn-primary" disabled={busy || ticked.length < Math.max(min, 1)} onClick={() => onChoose(ticked)}>
+          Confirm {ticked.length} of {max}
+        </button>
       )}
-      <div className="duo-buttons">
-        {!single && (
-          <button
-            className="btn btn-primary btn-small"
-            disabled={busy || ticked.length < Math.max(min, 1)}
-            onClick={() => onChoose(ticked)}
-          >
-            Confirm {ticked.length} of {max}
-          </button>
-        )}
-        {min === 0 && (
-          <button className="btn btn-small" disabled={busy} onClick={() => onChoose([])}>
-            Skip
-          </button>
-        )}
-        {canCancel && (
-          <button className="btn btn-small" disabled={busy} onClick={onCancel}>
-            Undo this action
-          </button>
-        )}
-      </div>
+      {min === 0 && (
+        <button className="btn" disabled={busy} onClick={() => onChoose([])}>
+          Skip
+        </button>
+      )}
+      {canCancel && (
+        <button className="btn" disabled={busy} onClick={onCancel}>
+          Undo this action
+        </button>
+      )}
     </>
   );
 }

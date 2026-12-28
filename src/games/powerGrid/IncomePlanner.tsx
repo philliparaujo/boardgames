@@ -18,23 +18,6 @@ export interface IncomePlannerProps {
   chartOnly?: boolean;
 }
 
-const CSS = `
-.pgi-panel{background:#fffdf7;border:1px solid #d6d3c4;border-radius:8px;padding:8px 10px;font-size:13px;color:#44403c;max-width:100%;box-sizing:border-box}
-.pgi-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-weight:600}
-.pgi-sub{font-size:12px;color:#78716c;margin-top:2px}
-.pgi-strip{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;margin:8px 0}
-.pgi-cell{position:relative;text-align:center;border:1px solid #e7e5d8;border-radius:5px;padding:3px 0 4px;line-height:1.15;cursor:default;box-sizing:border-box;min-width:0}
-.pgi-c{font-size:11px;color:#78716c}
-.pgi-v{font-size:14px;font-weight:700}
-.pgi-own{box-shadow:inset 0 0 0 2px #44403c}
-.pgi-now{outline:2px solid #15803d;outline-offset:-1px}
-.pgi-cap{border-bottom:3px solid #b45309}
-.pgi-legend{display:flex;flex-wrap:wrap;gap:8px;font-size:11px;color:#57534e}
-.pgi-key{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:3px;vertical-align:-1px;box-sizing:border-box}
-.pgi-advice{margin:6px 0 0;padding-left:16px;font-size:12px;line-height:1.4}
-.pgi-chip{display:inline-flex;align-items:center;gap:3px;background:#fef9e0;border:1px solid #e5d98a;border-radius:10px;padding:0 6px;font-size:12px;font-weight:600;color:#713f12;white-space:nowrap}
-`;
-
 function heat(income: number): string {
   // Cream to soft amber, scaled by the top of the payout table.
   const t = Math.min(1, Math.max(0, (income - 10) / 140));
@@ -77,7 +60,6 @@ export function IncomePlanner({
     const best = bestPowering(state, pid);
     return (
       <div className="pgi-panel" style={{ padding: "4px 8px" }}>
-        <style>{CSS}</style>
         <div className="pgi-head" style={{ fontWeight: 600 }}>
           <span>Run your plants now:</span>
           <span>
@@ -100,7 +82,6 @@ export function IncomePlanner({
   const advice = planningAdvice(state, pid);
   return (
     <div className="pgi-panel">
-      <style>{CSS}</style>
       {!chartOnly && <Headline state={state} pid={pid} />}
       <div className="pgi-strip" role="table" aria-label="Payment table">
         {incomeTable().map(({ cities, income }) => {
@@ -174,7 +155,7 @@ export function IncomeChip({
       className="pgi-chip"
       title={`If this player ran their best plants now: ${best.powered} cities → ${best.income} coins`}
     >
-      <style>{CSS}</style>≈ +{best.income} <CoinIcon size={12} />
+      ≈ +{best.income} <CoinIcon size={14} />
     </span>
   );
 }

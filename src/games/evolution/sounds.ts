@@ -7,6 +7,7 @@ import {
   tone,
   unlockAudio,
 } from "../ticketToRide/sounds";
+import { sameData } from "../../utils/canonical";
 import { playing } from "./rules";
 import { AopState } from "./types";
 
@@ -77,7 +78,7 @@ export function aopSounds(
   next: AopState,
   me: string,
 ): AopSound[] {
-  if (!prev || JSON.stringify(prev) === JSON.stringify(next)) return [];
+  if (!prev || sameData(prev, next)) return [];
   const sounds: AopSound[] = [];
   // New log lines (the log is capped, so compare from the end of the previous one).
   const last = prev.log[prev.log.length - 1];

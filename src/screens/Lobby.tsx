@@ -1,8 +1,12 @@
-import { useEffect, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import { createGame, deleteGame, isStale, joinGame, listGames } from "../api/games";
-import { GAME_DEFINITIONS, getGameDefinition } from "../games/registry";
-import { GameRecord, GamePlayer } from "../types";
+import { createGame, deleteGame, isStale, joinGame, subscribeGames } from "../api/games";
+import { getCover } from "../games/covers";
+import { GAME_DEFINITIONS, getGameDefinition, isPlayersTurn } from "../games/registry";
+import { AnyGameDefinition } from "../games/types";
+import { GameRecord } from "../types";
+import { ConfirmDialog } from "../ui/Dialog";
+import { PlayerIdCard, Popover } from "../ui/shell";
 import { getPlayer, logout } from "../utils/identity";
 import { gamePath, HOME_PATH } from "../utils/navigation";
 import { Brand } from "./Home";
@@ -10,44 +14,21 @@ import { Brand } from "./Home";
 // Only games with a reducer can actually be played; the rest are placeholders.
 const PLAYABLE = GAME_DEFINITIONS.filter((def) => def.reduce);
 
-const STATUS_LABEL: Record<GameRecord["status"], string> = {
-  waiting: "Waiting for players",
-  started: "In progress",
-  finished: "Finished",
-};
+const seatsText = (def: AnyGameDefinition) =>
+  def.minPlayers === def.maxPlayers ? `${def.minPlayers} players` : `${def.minPlayers}–${def.maxPlayers} players`;
 
 function Lobby() {
   const navigate = useNavigate();
-  const player = getPlayer();
-
-  const [games, setGames] = useState<GameRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [me] = useState(getPlayer);
+  const [games, setGames] = useState<GameRecord[] | null>(null); // null while loading
   const [error, setError] = useState<string | null>(null);
-  const [sizes, setSizes] = useState<Record<string, number>>({});
-  const [choice, setChoice] = useState<string | null>(null);
-  const chosen = PLAYABLE.find((def) => def.type === choice) ?? PLAYABLE[0] ?? null;
+  const [chosen, setChosen] = useState<AnyGameDefinition | null>(null);
   const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState<GameRecord[] | null>(null); // waiting for confirmation
 
-  const [copied, setCopied] = useState(false);
+  useEffect(() => subscribeGames(setGames, (err) => setError(err.message)), []);
 
-  const refresh = async () => {
-    setLoading(true);
-    try {
-      setGames(await listGames({ includeStale: true }));
-      setError(null);
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    refresh();
-  }, []);
-
-  if (!player) return <Navigate to={HOME_PATH} replace />;
-  const me: GamePlayer = player;
+  if (!me) return <Navigate to={HOME_PATH} replace />;
 
   const run = async (action: () => Promise<void>) => {
     setError(null);
@@ -61,256 +42,307 @@ function Lobby() {
     }
   };
 
-  const create = (gameType: string) =>
+  const create = (type: string, seats: number) => run(async () => navigate(gamePath(await createGame(type, seats, me))));
+  const join = (g: GameRecord) =>
     run(async () => {
-      const definition = getGameDefinition(gameType);
-      if (!definition) return;
-      const maxPlayers = sizes[gameType] ?? definition.maxPlayers;
-      const id = await createGame(gameType, maxPlayers, me);
-      navigate(gamePath(id));
+      await joinGame(g.id, me);
+      navigate(gamePath(g.id));
+    });
+  const removeAll = (list: GameRecord[]) =>
+    run(async () => {
+      const results = await Promise.allSettled(list.map((g) => deleteGame(g.id)));
+      setDeleting(null);
+      const failed = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+      if (failed.length)
+        throw new Error(
+          `${failed.length} of ${list.length} ${list.length === 1 ? "game" : "games"} couldn't be deleted. ${errorMessage(failed[0].reason)}`,
+        );
     });
 
-  const join = (gameId: string) =>
-    run(async () => {
-      await joinGame(gameId, me);
-      navigate(gamePath(gameId));
-    });
-
-  const remove = (g: GameRecord) => {
-    const others = g.players.filter((p) => p.id !== me.id).length;
-    const warning =
-      g.status === "started" && others > 0
-        ? "\n\nThis game is in progress; the other players will lose it too."
-        : "";
-    if (!window.confirm(`Delete this ${title(g)} game for everyone?${warning}`)) return;
-    run(async () => {
-      await deleteGame(g.id);
-      setGames((list) => list.filter((x) => x.id !== g.id));
-    });
-  };
-
-  const copyId = async () => {
-    try {
-      await navigator.clipboard.writeText(me.id);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      window.prompt("Your player ID:", me.id);
-    }
-  };
-
+  const all = games ?? [];
   const isMine = (g: GameRecord) => g.players.some((p) => p.id === me.id);
-  const mine = games.filter(isMine);
-  const open = games.filter(
-    (g) => g.status === "waiting" && !isMine(g) && g.players.length < g.maxPlayers && !isStale(g),
+  // Yours: games waiting for you first, finished ones last.
+  const order = (g: GameRecord) => (isPlayersTurn(g, me.id) ? 0 : g.status === "finished" ? 2 : 1);
+  const mine = all.filter(isMine).sort((a, b) => order(a) - order(b) || lastActive(b) - lastActive(a));
+  const open = all.filter(
+    (g) => g.status === "waiting" && !isMine(g) && g.players.length < g.maxPlayers && !isStale(g) && getGameDefinition(g.gameType),
   );
-  const other = games.filter((g) => !isMine(g) && !open.includes(g));
+  const other = all.filter((g) => !isMine(g) && !open.includes(g));
 
-  const title = (g: GameRecord) => getGameDefinition(g.gameType)?.title ?? g.gameType;
-  const players = (g: GameRecord) => (
-    <span className="player-list">
-      {g.players.map((p) => (
-        <span key={p.id}>
-          {p.name} <code className="player-id">{p.id}</code>
-        </span>
-      ))}
-    </span>
+  const card = (g: GameRecord, action: ReactNode) => (
+    <GameCard key={g.id} game={g} me={me.id} action={action} onDelete={() => setDeleting([g])} />
   );
-  const deleteButton = (g: GameRecord) => (
-    <button
-      className="btn btn-small btn-danger"
-      disabled={busy}
-      onClick={() => remove(g)}
-      title="Delete this game for everyone"
-    >
-      Delete
-    </button>
+  const openLink = (g: GameRecord, label: string, primary = false) => (
+    <Link className={`btn btn-small${primary ? " btn-primary" : ""}`} to={gamePath(g.id)}>
+      {label}
+    </Link>
   );
-  const age = (g: GameRecord) => timeAgo(g.updatedAt ?? g.createdAt);
 
   return (
-    <main>
+    <main className="lobby">
       <header className="lobby-header">
-        <Brand tag="Departures board" />
-        <div className="lobby-user">
-          <span>
-            Signed in as <span className="lobby-user-name">{me.name}</span>{" "}
-            <code className="player-id" title="Use this ID on the home page to get back into your games">
-              {me.id}
-            </code>
-          </span>
-          <button className="btn btn-small" onClick={copyId} title="Copy your player ID">
-            {copied ? "Copied!" : "Copy ID"}
-          </button>
-          <button
-            className="btn btn-small"
-            onClick={() => {
-              logout();
-              navigate(HOME_PATH);
-            }}
-          >
-            Log out
-          </button>
-        </div>
+        <Brand />
+        <Popover
+          label={`${me.name}: your profile`}
+          buttonClass="lobby-profile"
+          button={
+            <>
+              <i aria-hidden="true">{me.name.charAt(0).toUpperCase()}</i>
+              {me.name}
+            </>
+          }
+        >
+          {() => (
+            <>
+              <PlayerIdCard player={me} />
+              <button
+                type="button"
+                className="ui-menu-item"
+                onClick={() => {
+                  logout();
+                  navigate(HOME_PATH);
+                }}
+              >
+                Log out
+              </button>
+            </>
+          )}
+        </Popover>
       </header>
 
       {error && <p role="alert">{error}</p>}
 
-      <div className="lobby-grid">
-        <section className="panel" aria-labelledby="create-heading">
-          <h2 id="create-heading">Start a new game</h2>
-          {PLAYABLE.length === 0 && <p className="muted">No games are available yet.</p>}
-          {chosen && (
-            <>
-              <div className="game-picker" role="radiogroup" aria-label="Game to start">
-                {PLAYABLE.map((def) => (
-                  <button
-                    key={def.type}
-                    type="button"
-                    role="radio"
-                    aria-checked={def.type === chosen.type}
-                    className={`game-choice${def.type === chosen.type ? " game-choice-on" : ""}`}
-                    onClick={() => setChoice(def.type)}
-                  >
-                    <span className="game-choice-title">{def.title}</span>
-                    <small>{def.minPlayers}–{def.maxPlayers} players</small>
-                    {def.summary && <span className="game-choice-summary">{def.summary}</span>}
-                  </button>
-                ))}
-              </div>
-              {(() => {
-                const def = chosen;
-                const size = sizes[def.type] ?? def.maxPlayers;
-                const options: number[] = [];
-                for (let n = def.minPlayers; n <= def.maxPlayers; n++) options.push(n);
-                return (
-                  <div className="game-type">
-                    <label className="muted" style={{ fontSize: 14 }}>
-                      Seats{" "}
-                      <select
-                        className="field"
-                        style={{ minHeight: 34, padding: "3px 6px" }}
-                        value={size}
-                        onChange={(e) => setSizes({ ...sizes, [def.type]: Number(e.target.value) })}
-                      >
-                        {options.map((n) => (
-                          <option key={n} value={n}>
-                            {n}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <button className="btn btn-primary" disabled={busy} onClick={() => create(def.type)}>
-                      Create {def.title}
-                    </button>
-                  </div>
-                );
-              })()}
-            </>
-          )}
-        </section>
-
-        <section className="panel" aria-labelledby="mine-heading">
-          <h2 id="mine-heading">Your games</h2>
-          {loading && mine.length === 0 ? (
-            <p className="muted">Loading…</p>
-          ) : mine.length === 0 ? (
-            <p className="muted">You're not in any games yet. Create one or join an open game.</p>
-          ) : (
-            <ul className="game-list">
-              {mine.map((g) => (
-                <li key={g.id}>
-                  <span className="game-list-title">
-                    {title(g)}
-                    <span className="game-list-meta">
-                      {g.players.length}/{g.maxPlayers} players · {age(g)}
-                      {players(g)}
-                    </span>
-                  </span>
-                  <span className={`pill pill-${g.status}`}>{STATUS_LABEL[g.status] ?? g.status}</span>
-                  <Link className="btn btn-small" to={gamePath(g.id)}>
-                    Open
-                  </Link>
-                  {deleteButton(g)}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
-
-      <section className="panel lobby-wide" aria-labelledby="open-heading">
-        <div className="panel-head">
-          <h2 id="open-heading">Open games</h2>
-          <button className="btn btn-small" onClick={refresh} disabled={loading}>
-            {loading ? "Loading…" : "↻ Refresh"}
-          </button>
+      <section aria-labelledby="new-heading">
+        <div className="lobby-section-head">
+          <h2 id="new-heading">New game</h2>
         </div>
-        {!loading && open.length === 0 && (
-          <p className="muted">No open games right now. Start one and share its link.</p>
-        )}
-        <ul className="game-list">
-          {open.map((g) => (
-            <li key={g.id}>
-              <span className="game-list-title">
-                {title(g)}
-                <span className="game-list-meta">
-                  {g.players.length}/{g.maxPlayers} players · {age(g)}
-                  {players(g)}
-                </span>
-              </span>
-              <button className="btn btn-primary btn-small" disabled={busy} onClick={() => join(g.id)}>
-                Join
+        <div className="shelf">
+          {PLAYABLE.map((def) => {
+            const Cover = getCover(def.type);
+            const on = chosen === def;
+            return (
+              <button
+                key={def.type}
+                type="button"
+                className="shelf-game"
+                aria-expanded={on}
+                onClick={() => setChosen(on ? null : def)}
+              >
+                <span className="shelf-cover">{Cover && <Cover />}</span>
+                <span className="shelf-name">{def.title}</span>
+                <span className="shelf-count">{seatsText(def)}</span>
               </button>
-              {deleteButton(g)}
-            </li>
-          ))}
-        </ul>
+            );
+          })}
+        </div>
+        {chosen && (
+          <NewGame key={chosen.type} def={chosen} busy={busy} onCreate={(seats) => create(chosen.type, seats)} />
+        )}
       </section>
 
-      {other.length > 0 && (
-        <section className="panel lobby-wide">
-          <details className="lobby-other">
-            <summary>Other games ({other.length})</summary>
-            <p className="muted" style={{ marginTop: 0, fontSize: 14 }}>
-              Games you're not in: in progress, finished, full, or idle for over a day. Open one to
-              rejoin with "Rejoin as", or delete the ones nobody needs.
-            </p>
-            <ul className="game-list">
-              {other.map((g) => (
-                <li key={g.id}>
-                  <span className="game-list-title">
-                    {title(g)}
-                    <span className="game-list-meta">
-                      {g.players.length}/{g.maxPlayers} players · {age(g)}
-                      {players(g)}
-                    </span>
-                  </span>
-                  <span className={`pill pill-${g.status}`}>
-                    {isStale(g) ? "Idle" : STATUS_LABEL[g.status] ?? g.status}
-                  </span>
-                  <Link className="btn btn-small" to={gamePath(g.id)}>
-                    Open
-                  </Link>
-                  {deleteButton(g)}
-                </li>
-              ))}
-            </ul>
-          </details>
+      {games === null && !error && <p className="lobby-none lobby-section">Loading games…</p>}
+
+      {mine.length > 0 && (
+        <section className="lobby-section" aria-labelledby="mine-heading">
+          <div className="lobby-section-head">
+            <h2 id="mine-heading">Your games</h2>
+          </div>
+          <ul className="game-cards">
+            {mine.map((g) => {
+              const turn = isPlayersTurn(g, me.id);
+              return card(g, openLink(g, turn ? "Play" : g.status === "finished" ? "Results" : "Open", turn));
+            })}
+          </ul>
         </section>
+      )}
+
+      {games !== null && (
+        <section className="lobby-section" aria-labelledby="open-heading">
+          <div className="lobby-section-head">
+            <h2 id="open-heading">Open games</h2>
+            {open.length === 0 && (
+              <p className="lobby-none">None right now. Pick a game above and send friends the link.</p>
+            )}
+          </div>
+          <ul className="game-cards">
+            {open.map((g) =>
+              card(
+                g,
+                <button type="button" className="btn btn-small btn-primary" disabled={busy} onClick={() => join(g)}>
+                  Join
+                </button>,
+              ),
+            )}
+          </ul>
+        </section>
+      )}
+
+      {other.length > 0 && (
+        <details className="lobby-section lobby-other">
+          <summary>Other games ({other.length})</summary>
+          <div className="lobby-other-tools">
+            <p className="muted">
+              Games you aren't in. If one of the seats is yours, open the game to take it back.
+            </p>
+            <button type="button" className="btn btn-small btn-danger" disabled={busy} onClick={() => setDeleting(other)}>
+              Delete all {other.length}
+            </button>
+          </div>
+          <ul className="game-cards">
+            {other.map((g) => card(g, getGameDefinition(g.gameType) ? openLink(g, "Open") : null))}
+          </ul>
+        </details>
+      )}
+
+      {deleting && (
+        <DeleteDialog
+          games={deleting}
+          me={me.id}
+          busy={busy}
+          onConfirm={() => removeAll(deleting)}
+          onClose={() => setDeleting(null)}
+        />
       )}
     </main>
   );
 }
 
-// "5 min ago", "3 h ago", "2 d ago": when the game last changed.
+// The bar under the shelf: how many seats, then create.
+function NewGame({ def, busy, onCreate }: { def: AnyGameDefinition; busy: boolean; onCreate: (seats: number) => void }) {
+  const [seats, setSeats] = useState(def.maxPlayers);
+  const options = Array.from({ length: def.maxPlayers - def.minPlayers + 1 }, (_, i) => def.minPlayers + i);
+  return (
+    <div className="shelf-setup">
+      <p>{def.summary}</p>
+      {options.length > 1 && (
+        <fieldset className="seat-picker">
+          <legend>Max seats</legend>
+          {options.map((n) => (
+            <label key={n}>
+              <input type="radio" name="seats" checked={seats === n} onChange={() => setSeats(n)} />
+              <span>{n}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <button type="button" className="btn btn-primary" disabled={busy} onClick={() => onCreate(seats)}>
+        Create game
+      </button>
+    </div>
+  );
+}
+
+function GameCard({
+  game: g,
+  me,
+  action,
+  onDelete,
+}: {
+  game: GameRecord;
+  me: string;
+  action: ReactNode;
+  onDelete: () => void;
+}) {
+  const Cover = getCover(g.gameType);
+  const turn = isPlayersTurn(g, me);
+  const others = g.players.filter((p) => p.id !== me).map((p) => p.name);
+  const mine = others.length < g.players.length;
+  const who = mine ? (others.length ? `You and ${others.join(", ")}` : "Just you so far") : others.join(", ");
+  const status = turn
+    ? "Your turn"
+    : g.status === "waiting"
+      ? isStale(g)
+        ? "Idle"
+        : `${g.players.length} of ${g.maxPlayers} seats`
+      : g.status === "started"
+        ? "In progress"
+        : "Finished";
+  return (
+    <li className={`game-card${turn ? " is-turn" : ""}`}>
+      <div className="game-card-cover">{Cover && <Cover />}</div>
+      <div style={{ minWidth: 0 }}>
+        <h3>{getGameDefinition(g.gameType)?.title ?? `${g.gameType} (no longer available)`}</h3>
+        <p title={who}>{who}</p>
+        <span className={`pill${turn ? " pill-turn" : status !== "Idle" && g.status === "waiting" ? " pill-waiting" : ""}`}>{status}</span>
+        <span className="pill-time">{timeAgo(lastActive(g))}</span>
+      </div>
+      <div className="game-card-side">
+        {action}
+        <Popover label="More" buttonClass="more-button" button="⋯">
+          {(close) => (
+            <>
+              <ul className="id-list" aria-label="Player IDs">
+                {g.players.map((p) => (
+                  <li key={p.id}>
+                    <strong>{p.name}</strong>
+                    <code>{p.id}</code>
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                className="ui-menu-item btn-danger"
+                onClick={() => {
+                  close();
+                  onDelete();
+                }}
+              >
+                Delete game…
+              </button>
+            </>
+          )}
+        </Popover>
+      </div>
+    </li>
+  );
+}
+
+function DeleteDialog({
+  games,
+  me,
+  busy,
+  onConfirm,
+  onClose,
+}: {
+  games: GameRecord[];
+  me: string;
+  busy: boolean;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  const n = games.length;
+  const live = games.filter((g) => g.status === "started" && g.players.some((p) => p.id !== me)).length;
+  const what = n === 1 ? `this ${getGameDefinition(games[0].gameType)?.title ?? games[0].gameType} game` : `${n} games`;
+  return (
+    <ConfirmDialog
+      title={`Delete ${what}?`}
+      confirmLabel={busy ? "Deleting…" : n === 1 ? "Delete game" : `Delete ${n} games`}
+      busy={busy}
+      onConfirm={onConfirm}
+      onClose={onClose}
+    >
+      <p>
+        {n === 1 ? "It's" : "They're"} deleted for everyone, and this can't be undone.
+        {live > 0 &&
+          (n === 1
+            ? " It's still in progress, so the other players will lose it too."
+            : ` ${live} of them ${live === 1 ? "is" : "are"} still in progress, so those players will lose their game.`)}
+      </p>
+    </ConfirmDialog>
+  );
+}
+
+const lastActive = (g: GameRecord) => g.updatedAt ?? g.createdAt;
+
+// "5 min ago", "3 h ago", "2 days ago": when the game last changed.
 function timeAgo(ms: number): string {
   const minutes = Math.floor((Date.now() - ms) / 60000);
-  if (minutes < 1) return "active just now";
-  if (minutes < 60) return `active ${minutes} min ago`;
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `active ${hours} h ago`;
-  return `active ${Math.floor(hours / 24)} d ago`;
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? "yesterday" : `${days} days ago`;
 }
 
 function errorMessage(err: unknown): string {

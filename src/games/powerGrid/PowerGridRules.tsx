@@ -1,10 +1,8 @@
 // In-app rules summary, following the Power Grid rulebook (Recharged edition).
 export function PowerGridRules() {
   return (
-    <details>
-      <summary>
-        <strong>Rules</strong>
-      </summary>
+    <div>
+      <h2>Power Grid rules</h2>
 
       <h4>Goal</h4>
       <p>
@@ -25,7 +23,7 @@ export function PowerGridRules() {
           it, or pass. The minimum bid is the plant's number. Others bid higher
           or pass, and passing is final for this phase. The last bidder pays
           their last bid. Each player buys at most one plant per round. The
-          plant card with a green <em>1 E</em> tag is discounted: its minimum
+          plant card with a green <em>From 1 coin</em> tag is discounted: its minimum
           bid is 1 this phase.
         </li>
         <li>
@@ -124,6 +122,6 @@ export function PowerGridRules() {
         count: 18 with two players, 17 with three or four, 15 with five, 14 with
         six. The final Bureaucracy is for scoring only, with no income.
       </p>
-    </details>
+    </div>
   );
 }

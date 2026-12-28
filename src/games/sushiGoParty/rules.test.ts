@@ -55,6 +55,45 @@ describe("starting a game", () => {
     expect(s.pool).toHaveLength(15);
   });
 
+  describe("with a custom menu", () => {
+    const start = (n: number, cards: unknown) => reduce(waitingGame(n), { type: "start", menu: "custom", cards }, "p0");
+    const good: Kind[] = ["maki", "tempura", "eel", "miso", "chopsticks", "tea", "fruit"];
+
+    it("plays with exactly the chosen cards", () => {
+      const s = start(3, [...good].reverse()).state as SgpState;
+      expect(s.menuName).toBe("Custom menu");
+      expect(s.kinds).toEqual(["nigiri", ...good]);
+      expect(new Set(s.base.map((c) => c.kind))).toEqual(new Set(["nigiri", ...good.slice(0, 6)]));
+      expect(new Set(s.pool.map((c) => c.kind))).toEqual(new Set(["fruit"]));
+      // 12 nigiri, 12 rolls, 3 x 8 appetizers and 2 x 3 specials, as in every printed menu.
+      expect(s.base).toHaveLength(54);
+    });
+
+    it("needs the right number from each category", () => {
+      expect(() => start(3, undefined)).toThrow(/Choose the cards/);
+      expect(() => start(3, good.slice(1))).toThrow(/1 roll card/);
+      expect(() => start(3, ["maki", "temaki", ...good.slice(1)])).toThrow(/1 roll card/);
+      expect(() => start(3, good.filter((k) => k !== "eel"))).toThrow(/3 appetizer cards/);
+      expect(() => start(3, [...good, "wasabi"])).toThrow(/2 special cards/);
+      expect(() => start(3, good.slice(0, 6))).toThrow(/1 dessert card/);
+    });
+
+    it("rejects unknown, repeated and extra cards", () => {
+      expect(() => start(3, [...good, "pizza"])).toThrow(/doesn't belong/);
+      expect(() => start(3, [...good, "maki"])).toThrow(/doesn't belong/);
+      expect(() => start(3, [...good, "nigiri"])).toThrow(/doesn't belong/);
+    });
+
+    it("keeps the limits on the number of players", () => {
+      const spoon = good.map((k) => (k === "tea" ? "spoon" : k));
+      expect(() => start(2, spoon)).toThrow(/2 players/);
+      expect(start(3, spoon).status).toBe("started");
+      const order = good.map((k) => (k === "tea" ? "specialOrder" : k));
+      expect(() => start(7, order)).toThrow(/7–8 players/);
+      expect(start(6, order).status).toBe("started");
+    });
+  });
+
   it("only lets the host start the game", () => {
     expect(() => reduce(waitingGame(2), { type: "start", menu: "sushiGo" }, "p1")).toThrow(/host/);
   });
@@ -162,6 +201,20 @@ describe("turns", () => {
     expect(s.uramakiPlaces).toBe(1);
     // The scored uramaki are discarded.
     expect(s.tableau.p0.some((e) => effOf(e).kind === "uramaki")).toBe(false);
+  });
+
+  it("adds up the icons on each uramaki to reach 10", () => {
+    const play = (last: string) => {
+      let game = withState(startedGame(2), (s) => {
+        s.tableau.p0 = [played(60, "uramaki", "3", { turn: 0 }), played(61, "uramaki", "3", { turn: 0 })];
+        s.hands.p0 = [{ id: 920, kind: "uramaki", v: last }, { id: 922, kind: "tea" }];
+        s.hands.p1 = [{ id: 921, kind: "tea" }, { id: 923, kind: "tea" }];
+      });
+      game = reduce(game, { type: "pick", cardId: 920 }, "p0");
+      return reduce(game, { type: "pick", cardId: 921 }, "p1").state as SgpState;
+    };
+    expect(play("3").immediate.p0).toBe(0); // 9 icons
+    expect(play("4").immediate.p0).toBe(8); // 10 icons
   });
 
   it("calls chopsticks to play a second card and returns the chopsticks to the hand", () => {
@@ -314,6 +367,24 @@ describe("round scoring", () => {
     expect(pts.p0).toBe(6);
     expect(pts.p1).toBe(6);
     expect(pts.p2).toBe(3);
+  });
+
+  it("counts icons, not cards, for maki", () => {
+    // One 3-icon card beats two 1-icon cards.
+    const pts = scores([[played(1, "maki", "3")], [played(2, "maki", "1"), played(3, "maki", "1")], [played(4, "maki", "1")]]);
+    expect([pts.p0, pts.p1, pts.p2]).toEqual([6, 3, 0]);
+  });
+
+  it("has 4 egg, 5 salmon and 3 squid nigiri", () => {
+    const types = (startedGame(2).state as SgpState).base.filter((c) => c.kind === "nigiri").map((c) => c.v);
+    expect(["egg", "salmon", "squid"].map((v) => types.filter((t) => t === v).length)).toEqual([4, 5, 3]);
+  });
+
+  it("deals a mix of roll cards: maki with 1 to 3 icons and uramaki with 3 to 5", () => {
+    const icons = (menu: string, kind: Kind) =>
+      (startedGame(3, menu).state as SgpState).base.filter((c) => c.kind === kind).map((c) => c.v).sort().join("");
+    expect(icons("sushiGo", "maki")).toBe("111122222333");
+    expect(icons("pointsPlatter", "uramaki")).toBe("333344445555");
   });
 
   it("gives temaki 4 to the most and takes 4 from the fewest", () => {

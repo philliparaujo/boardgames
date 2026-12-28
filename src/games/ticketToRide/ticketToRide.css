@@ -1,0 +1,717 @@
+/* Ticket to Ride: a 1900s railway poster. Navy and brass on warm paper. Everything is
+   prefixed "ttr" so it can't affect other games. */
+.theme-ticketToRide {
+  --bg: #e4d3ac;
+  --paper: #fbf5e6;
+  --cream: #f0e4c8;
+  --ink: #2a2119;
+  --muted: #64543f;
+  --line: #dccba4;
+  --line-strong: #a8906a;
+  --accent: #7a1f2b;
+  --accent-dark: #5f1620;
+  --accent-ink: #fff8e8;
+  --sun: #e0ab45;
+  --sun-ink: #2a1c05;
+  --danger: #a3182a;
+  --focus: #16294a;
+  --radius: 6px;
+  --radius-small: 5px;
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --moments-top: 70px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.ttr {
+  display: flex;
+  flex-direction: column;
+}
+/* Wide: players across the top, then the map beside one column with everything you do. */
+@media (min-width: 900px) {
+  .ttr {
+    height: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(310px, 27vw, 400px);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "top top" "map side";
+  }
+  .theme-ticketToRide {
+    --moments-right: clamp(310px, 27vw, 400px);
+  }
+}
+
+/* --- Players --- */
+.ttr-top {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: #16294a;
+  color: #fbf5e6;
+  border-bottom: 3px double #e0ab45;
+}
+.ttr-players {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ttr-player {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 2px 8px 3px;
+  border-left: 7px solid var(--pc);
+  border-radius: 4px;
+  background: #24395e;
+  cursor: pointer;
+}
+.ttr-player.is-acting {
+  background: #fbf5e6;
+  color: #2a2119;
+}
+.ttr-player.is-focus {
+  box-shadow: 0 0 0 3px #e0ab45;
+}
+.ttr-player-name {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-size: 15.5px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.ttr-player-name strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ttr-player-name b {
+  font-family: var(--font-body);
+  font-size: 16.5px;
+}
+.ttr-player-stats {
+  display: flex;
+  gap: 10px;
+  font-weight: 600;
+}
+.ttr-player-stats > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.ttr-player-stats svg {
+  opacity: 0.75;
+}
+.ttr-player-stats .is-low {
+  color: #ffb3a7;
+}
+.is-acting .ttr-player-stats .is-low {
+  color: var(--danger);
+}
+
+/* --- Map --- */
+.ttr-map {
+  grid-area: map;
+  min-width: 0;
+  min-height: 0;
+  background: #f3e8cd;
+}
+.ttr-board {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.ttr-board-box {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.ttr-board-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-family: var(--font-body);
+}
+.ttr-claimable {
+  animation: ttr-glow 1.8s ease-in-out infinite;
+}
+@keyframes ttr-glow {
+  0%,
+  100% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+.ttr-city-pick:focus-visible circle:first-child {
+  stroke: var(--focus);
+  stroke-width: 5;
+}
+.ttr-ticket-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ttr-ticket-pulse 1.3s ease-out infinite;
+}
+@keyframes ttr-ticket-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+.ttr-recent {
+  animation: ttr-recent 4.5s ease-out forwards;
+}
+@keyframes ttr-recent {
+  0%,
+  30% {
+    opacity: 0.95;
+  }
+  15%,
+  45% {
+    opacity: 0.25;
+  }
+  60% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.ttr-tip {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  max-width: 270px;
+  padding: 7px 12px 8px;
+  border-radius: 6px;
+  background: #16294a;
+  color: #fbf5e6;
+  box-shadow: 0 5px 16px rgba(42, 33, 25, 0.35);
+}
+.ttr-tip strong {
+  font-family: var(--font-display);
+  font-size: 15.5px;
+}
+.ttr-tip-what i {
+  display: inline-grid;
+  width: 16px;
+  height: 16px;
+  margin-right: 5px;
+  border-radius: 3px;
+  vertical-align: -2px;
+}
+.ttr-tip .ttr-ok {
+  color: #a9e8b5;
+}
+.ttr-tip .ttr-bad {
+  color: #ffc2b5;
+}
+.ttr-legend {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 16px;
+  padding: 0 8px 3px;
+  font-size: 14px;
+}
+.ttr-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ttr-legend button {
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+.ttr-legend button:hover,
+.ttr-legend button[aria-pressed="true"] {
+  background: #ffcf5c;
+}
+
+/* --- Side column --- */
+.ttr-side {
+  grid-area: side;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 7px;
+}
+.ttr-dock {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.ttr h2,
+.ttr h3,
+.ttr-side p {
+  margin: 0;
+}
+.ttr h3 {
+  font-size: 16.5px;
+}
+.ttr h3 small {
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.ttr-panel {
+  flex: none;
+  padding: 9px 10px;
+  border-radius: 6px;
+  background: var(--paper);
+}
+.ttr-banner {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 11px 9px;
+  border-left: 8px solid var(--pc);
+  border-radius: 6px;
+  background: var(--paper);
+}
+.ttr-banner.is-mine {
+  background: #16294a;
+  color: #fbf5e6;
+}
+.ttr-banner h2 {
+  font-size: 20px;
+}
+/* Room for two lines, so a longer hint never moves the cards and buttons below it. */
+.ttr-banner p {
+  min-height: 2.7em;
+}
+.ttr-lastround {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+  text-align: center;
+}
+.ttr-lastround small {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+}
+.ttr-note {
+  color: var(--muted);
+}
+.ttr-ok {
+  color: #1f6b3a;
+}
+.ttr-bad {
+  color: var(--danger);
+  font-weight: 600;
+}
+.ttr-wide {
+  width: 100%;
+}
+
+/* --- Cards --- */
+.ttr-draw {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+.ttr-cardbtn {
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.12s;
+}
+.ttr-cardbtn:hover:not(:disabled) {
+  transform: translateY(-4px);
+}
+.ttr-cardbtn:disabled {
+  cursor: not-allowed;
+}
+.ttr-cardbtn.is-locked {
+  opacity: 0.4;
+}
+.ttr-cardface,
+.ttr-deck {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 58px;
+  padding: 4px;
+  border: 2px solid #fffdf6;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px rgba(42, 33, 25, 0.55), 0 2px 4px rgba(42, 33, 25, 0.25);
+}
+.ttr-cardface-car {
+  width: 100%;
+  max-width: 44px;
+}
+.ttr-deck {
+  background: repeating-linear-gradient(45deg, #16294a 0 6px, #203760 6px 12px);
+  color: #fbf5e6;
+  font-size: 14px;
+  line-height: 1.2;
+}
+.ttr-deck b {
+  font-size: 17px;
+}
+.is-new .ttr-cardface {
+  animation: ttr-newcard 2.4s ease-out;
+}
+@keyframes ttr-newcard {
+  0%,
+  40% {
+    box-shadow: 0 0 0 4px #ffb300;
+  }
+}
+.ttr-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ttr-buttons {
+  display: flex;
+  gap: 6px;
+}
+.ttr-buttons .btn {
+  flex: 1;
+  min-height: 38px;
+  padding: 4px 8px;
+}
+.ttr-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ttr-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.ttr-choices .btn {
+  padding: 3px 9px;
+}
+.ttr-choices .btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.ttr-revealed {
+  display: grid;
+  grid-template-columns: repeat(3, 44px) minmax(0, 1fr);
+  gap: 5px;
+}
+.ttr-revealed p {
+  grid-column: -2;
+  padding-left: 5px;
+}
+.ttr-pay {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 9px;
+  font-weight: 700;
+}
+.ttr-pay-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ttr-swatch {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(42, 33, 25, 0.5);
+}
+.ttr-hand {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 54px);
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ttr-held {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 5px;
+  border: 1.5px solid #fffdf6;
+  box-shadow: 0 0 0 1px rgba(42, 33, 25, 0.55);
+  transition: transform 0.15s;
+}
+/* How many of these you just drew. */
+.ttr-held em {
+  margin: auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #16294a;
+  color: #fff;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 17px;
+  animation: ttr-fresh 0.5s cubic-bezier(0.2, 1.6, 0.5, 1);
+}
+@keyframes ttr-fresh {
+  from {
+    transform: translateY(-14px);
+    opacity: 0;
+  }
+}
+.ttr-held b {
+  width: 100%;
+  background: #fffdf6;
+  font-size: 16.5px;
+  line-height: 23px;
+  text-align: center;
+}
+.ttr-held.is-used {
+  transform: translateY(-5px);
+  box-shadow: 0 0 0 2.5px var(--accent);
+}
+
+/* --- Tickets --- */
+.ttr-tickets {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 5px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ttr-ticket {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 4px 3px 9px;
+  border-radius: 4px;
+  background: var(--cream);
+  font-weight: 600;
+}
+.ttr-ticket > span,
+.ttr-ticket label > span {
+  flex: 1;
+  min-width: 0;
+}
+.ttr-ticket b {
+  flex: none;
+  min-width: 30px;
+  border-radius: 3px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  text-align: center;
+}
+.ttr-ticket:hover,
+.ttr-ticket.is-kept {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.ttr-ticket.is-done {
+  background: #dcebd3;
+}
+.ttr-ticket.is-done b {
+  background: #1f6b3a;
+}
+.ttr-ticket em {
+  color: #1f6b3a;
+  font-style: normal;
+  font-weight: 800;
+}
+.ttr-ticket.is-choice {
+  padding: 0;
+}
+.ttr-ticket label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  cursor: pointer;
+}
+.ttr-ticket input {
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.ttr-offer .ttr-wide {
+  margin-top: 8px;
+}
+.ttr-final {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 12px 16px;
+}
+.ttr-final h3 {
+  margin: 0;
+  padding-left: 8px;
+  border-left: 7px solid var(--pc);
+  font-size: 15.5px;
+}
+.ui-results .ttr-final {
+  margin-top: 16px;
+}
+.ttr-bonus {
+  margin-left: 5px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--sun);
+  color: var(--sun-ink);
+}
+
+.ttr-log {
+  flex: 1 0 0;
+  min-height: 0;
+  overflow: hidden;
+  font-size: 14px;
+}
+.ttr-log ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 2px 4px;
+  list-style: none;
+}
+.ttr-log li {
+  padding-left: 8px;
+  border-left: 5px solid var(--pc);
+}
+
+@media (min-width: 900px) and (min-height: 780px) {
+  .ttr-side {
+    gap: 10px;
+    padding: 10px;
+  }
+  .ttr-panel {
+    padding: 12px 13px;
+  }
+  .ttr-cardface,
+  .ttr-deck {
+    height: 72px;
+  }
+  .ttr-held {
+    height: 56px;
+  }
+  .ttr-ticket {
+    padding-block: 6px;
+  }
+}
+
+/* Narrow: one column, with your cards and actions pinned to the bottom. */
+@media (max-width: 899px) {
+  .ttr-top {
+    overflow-x: auto;
+  }
+  .ttr-player {
+    flex: 1 0 176px;
+  }
+  .ttr-menu {
+    order: -1;
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: #16294a;
+  }
+  .ttr-side {
+    display: contents;
+  }
+  .ttr-side > * {
+    order: 3;
+    margin: 7px 7px 0;
+  }
+  .ttr-side > .ttr-banner {
+    order: 1;
+    position: sticky;
+    top: 5px;
+    z-index: 20;
+    box-shadow: 0 3px 12px rgba(42, 33, 25, 0.3);
+  }
+  .ttr-map {
+    order: 2;
+    margin-top: 7px;
+    overflow-x: auto;
+  }
+  .ttr-board {
+    width: max(100%, 740px);
+    height: auto;
+  }
+  .ttr-board-box {
+    flex: none;
+    aspect-ratio: 1.56;
+  }
+  .ttr-legend {
+    justify-content: flex-start;
+  }
+  .ttr-side > .ttr-log {
+    order: 4;
+    flex: none;
+    margin-bottom: 10px;
+  }
+  .ttr-side > .ttr-dock {
+    order: 5;
+    position: sticky;
+    bottom: 0;
+    z-index: 15;
+    gap: 0;
+    margin: auto 0 0;
+    background: var(--paper);
+    border-top: 3px double #e0ab45;
+    box-shadow: 0 -4px 14px rgba(42, 33, 25, 0.2);
+  }
+  .ttr-handbox {
+    padding-top: 0;
+  }
+  .ttr-dock .ttr-cardface,
+  .ttr-dock .ttr-deck {
+    height: 52px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ttr-claimable,
+  .ttr-recent,
+  .ttr-ticket-pulse,
+  .ttr-held em,
+  .is-new .ttr-cardface {
+    animation: none;
+  }
+  .ttr-cardbtn,
+  .ttr-held {
+    transition: none;
+  }
+}

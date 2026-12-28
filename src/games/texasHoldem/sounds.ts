@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { audio, isMuted, setMuted, swish, tone, unlockAudio } from "../ticketToRide/sounds";
+import { sameData } from "../../utils/canonical";
 import { HoldemState } from "./types";
 
 // Sound effects for Texas Hold'em: small Web Audio synth sounds (no audio files), sharing
@@ -81,7 +82,7 @@ export function playHoldemSound(name: HoldemSound, delay = 0) {
 // snapshot (prev === null) is silent.
 export function holdemSounds(prev: HoldemState | null, next: HoldemState, me: string): HoldemSound[] {
   // A predicted state and the confirmed copy of it look the same: nothing happened.
-  if (!prev || JSON.stringify(prev) === JSON.stringify(next)) return [];
+  if (!prev || sameData(prev, next)) return [];
   const sounds: HoldemSound[] = [];
 
   if (next.hand !== prev.hand) {

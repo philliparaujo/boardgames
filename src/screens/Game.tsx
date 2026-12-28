@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { dispatchAction, joinGame, leaveGame, newerGame, subscribeGame } from "../api/games";
-import { getGameDefinition } from "../games/registry";
+import { getGameDefinition, isPlayersTurn } from "../games/registry";
 import { GamePlayer, GameRecord } from "../types";
+import { Dialog } from "../ui/Dialog";
+import { Shell, ShellContext } from "../ui/shell";
 import { getPlayer, takeSeat } from "../utils/identity";
 import { HOME_PATH, LOBBY_PATH } from "../utils/navigation";
 
@@ -17,6 +19,7 @@ function Game() {
   // catches up, so your own moves appear without waiting for the round trip.
   const [ownWrite, setOwnWrite] = useState<GameRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [claiming, setClaiming] = useState<GamePlayer | null>(null); // seat to take back
   const [online, setOnline] = useState(() => navigator.onLine);
 
   useEffect(() => {
@@ -53,41 +56,38 @@ function Game() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameId, isMember, memberName, player?.id, player?.name]);
 
+  const definition = game ? getGameDefinition(game.gameType) : null;
+  const myTurn = !!game && !!player && isPlayersTurn(game, player.id);
+  const title = definition?.title;
+  useEffect(() => {
+    document.title = title ? `${myTurn ? "● Your turn · " : ""}${title}` : "Boardgames";
+    return () => {
+      document.title = "Boardgames";
+    };
+  }, [title, myTurn]);
+
   if (!player) return <Navigate to={HOME_PATH} replace state={{ from: location.pathname }} />;
   if (!gameId) return <Navigate to={LOBBY_PATH} replace />;
   if (game === undefined) {
-    return <main>{error ? <p role="alert">{error}</p> : "Loading game..."}</main>;
+    return <Message title={error ? "Couldn't load the game" : "Setting up the table…"}>{error && <p role="alert">{error}</p>}</Message>;
   }
   if (game === null) {
     return (
-      <main>
-        <p>Game not found.</p>
-        <Link to={LOBBY_PATH}>Back to lobby</Link>
-      </main>
+      <Message title="Game not found">
+        <p>It may have been deleted, or the link may be wrong.</p>
+      </Message>
     );
   }
-
-  const definition = getGameDefinition(game.gameType);
   if (!definition) {
     return (
-      <main>
-        <p>Unknown game type: {game.gameType}</p>
-        <Link to={LOBBY_PATH}>Back to lobby</Link>
-      </main>
+      <Message title="This game isn't available any more">
+        <p>It was saved as "{game.gameType}", which this version of the site doesn't have.</p>
+      </Message>
     );
   }
 
   const isFull = game.players.length >= game.maxPlayers;
   const canJoin = !isMember && !isFull && game.status === "waiting";
-  // A new tab is a new player (identity is per tab), so offer a way back into a seat.
-  // Also covers a host who lost their tab before starting the game.
-  const canRejoin = !isMember && game.players.length > 0;
-  const status =
-    game.status === "waiting"
-      ? "Waiting for players"
-      : game.status === "started"
-        ? "In progress"
-        : "Finished";
 
   // Shows the predicted result immediately; rolls it back if the write fails.
   const onAction = async (action: unknown) => {
@@ -125,42 +125,77 @@ function Game() {
     });
 
   const rejoinAs = (seat: GamePlayer) => {
-    if (!window.confirm(`Play as ${seat.name}? Only do this if it's your seat.`)) return;
     setError(null);
+    setClaiming(null);
     setPlayer(takeSeat(seat));
   };
 
+  const shell: Shell = {
+    title: definition.title,
+    me: player,
+    inviteUrl: window.location.href,
+    goToLobby: () => navigate(LOBBY_PATH),
+    leave: isMember && game.status === "waiting" ? leave : undefined,
+  };
+
   return (
-    <main className="game-page">
-      <header className="game-header">
-        <Link to={LOBBY_PATH}>← Lobby</Link>
-        <h2>{definition.title}</h2>
-        <span className="game-header-meta">
-          {game.players.length}/{game.maxPlayers} players · {status} ·{" "}
-          {isMember ? "You're in this game" : isFull ? "Full" : "Not joined"} · You:{" "}
-          {player.name}{" "}
-          <code className="player-id" title="Use this ID on the home page to get back into this game">
-            {player.id}
-          </code>
-        </span>
-        {canJoin && <button onClick={join}>Join game</button>}
-        {isMember && game.status === "waiting" && <button onClick={leave}>Leave game</button>}
-        {canRejoin && (
-          <span className="game-header-rejoin">
-            Lost your seat? Rejoin as{" "}
-            {game.players.map((p) => (
-              <button key={p.id} onClick={() => rejoinAs(p)}>
-                {p.name}
-              </button>
-            ))}
-          </span>
+    <ShellContext.Provider value={shell}>
+      <main className={`game-page theme-${definition.type}`}>
+        {(!isMember || !online || error) && (
+          <div className="game-notice">
+            {!online && <span role="status">You're offline. Reconnecting…</span>}
+            {error && <span role="alert">{error}</span>}
+            {canJoin && (
+              <>
+                <span>There's a seat open.</span>
+                <button type="button" className="btn" onClick={join}>
+                  Join game
+                </button>
+              </>
+            )}
+            {!isMember && game.status !== "waiting" && <span>You're watching.</span>}
+            {!isMember && game.players.length > 0 && (
+              <>
+                <span>Is one of these seats yours?</span>
+                {game.players.map((p) => (
+                  <button type="button" className="btn" key={p.id} onClick={() => setClaiming(p)}>
+                    {p.name}
+                  </button>
+                ))}
+              </>
+            )}
+          </div>
         )}
-        {!online && <span role="status">Offline, reconnecting...</span>}
-        {error && <span role="alert">{error}</span>}
-      </header>
-      <div className="game-body">
-        <definition.Component game={game} playerId={player.id} onAction={onAction} />
-      </div>
+        <div className="game-body">
+          <definition.Component game={game} playerId={player.id} onAction={onAction} />
+        </div>
+        {claiming && (
+          <Dialog label="Take this seat" className="ui-confirm" onClose={() => setClaiming(null)}>
+            <h2>Play as {claiming.name}?</h2>
+            <p>Only do this if it's your seat. This tab will use {claiming.name}'s player ID from now on.</p>
+            <div className="ui-dialog-actions">
+              <button type="button" className="btn" onClick={() => setClaiming(null)}>
+                Cancel
+              </button>
+              <button type="button" className="btn btn-primary" onClick={() => rejoinAs(claiming)}>
+                Take my seat back
+              </button>
+            </div>
+          </Dialog>
+        )}
+      </main>
+    </ShellContext.Provider>
+  );
+}
+
+function Message({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <main className="game-message">
+      <h1>{title}</h1>
+      {children}
+      <Link className="btn" to={LOBBY_PATH}>
+        Back to lobby
+      </Link>
     </main>
   );
 }

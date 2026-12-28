@@ -136,13 +136,30 @@ function CardTip({ c, rect }: { c: CardData; rect: DOMRect }) {
       <strong>{c.name}</strong>
       <div className="duo-card-tip-meta">
         {c.color[0].toUpperCase() + c.color.slice(1)} {COLOR_NAMES[c.color]} {c.type === "critter" ? "Critter" : "Construction"} ·
-        Cost: {costText(c)} · {c.points} point{c.points === 1 || c.points === -1 ? "" : "s"}
+        Cost: {costText(c)}
+        {c.source === "placeholder" && " (a guess)"} · {c.points} point{c.points === 1 || c.points === -1 ? "" : "s"}
       </div>
       <p>{CARD_INDEX[c.id]}</p>
     </div>,
     document.body,
   );
 }
+
+// Shows a card's full text while its element is hovered or focused.
+function useTip(c: CardData) {
+  const [rect, setRect] = useState<DOMRect | null>(null);
+  const show = (e: { currentTarget: HTMLElement }) => setRect(e.currentTarget.getBoundingClientRect());
+  const hide = () => setRect(null);
+  return {
+    events: { onMouseEnter: show, onMouseLeave: hide, onFocus: show, onBlur: hide },
+    tip: rect && <CardTip c={c} rect={rect} />,
+  };
+}
+
+const typeIcon = (c: CardData) => (c.type === "critter" ? "🐭" : "🏠");
+
+// Roughly how many letters wide a card's text is: a symbol takes about three.
+const textLength = (text: string) => text.replace(/\{[^}]*\}/g, "###").length;
 
 interface CardViewProps {
   id: string;
@@ -157,20 +174,19 @@ interface CardViewProps {
 
 export function CardView({ id, onClick, selected, highlight, special, marks, children }: CardViewProps) {
   const c = cardData(id);
-  const [tip, setTip] = useState<DOMRect | null>(null);
+  const { events, tip } = useTip(c);
   const classes = ["duo-card", `duo-${c.color}`];
   if (selected) classes.push("is-selected");
   if (highlight) classes.push(special ? "is-playable is-special" : "is-playable");
-  // The star is printed on the picture, not in the text.
-  const star = c.text.indexOf("{star}") !== -1;
-  const text = c.text.replace(/\{star\}\s*/, "");
-  const show = (e: { currentTarget: HTMLElement }) => setTip(e.currentTarget.getBoundingClientRect());
-  const hide = () => setTip(null);
-  const events = { onMouseEnter: show, onMouseLeave: hide, onFocus: show, onBlur: hide };
 
   const body = (
     <>
       <span className="duo-card-art" style={c.art ? { backgroundImage: `url(${ASSETS}/cards/${c.id}.jpg)` } : undefined}>
+        {!c.art && (
+          <span className="duo-card-blank" aria-hidden="true">
+            {typeIcon(c)}
+          </span>
+        )}
         <span className="duo-card-cost">
           {c.discardCost ? (
             <span className="duo-count" title="Costs 1 card from your hand">
@@ -180,29 +196,26 @@ export function CardView({ id, onClick, selected, highlight, special, marks, chi
             <ResourceList value={c.cost} />
           )}
         </span>
-        {star && <span className="duo-card-star">{SYMBOLS.star.render()}</span>}
-        {marks && <span className="duo-card-marks">{marks}</span>}
-        {c.source === "placeholder" && (
-          <span className="duo-card-guess" title="Cost and points are placeholders, not checked against the real card">
-            ?
-          </span>
-        )}
-      </span>
-      <span className="duo-card-name">
-        <span className="duo-card-type" title={`${c.type === "critter" ? "Critter" : "Construction"}, ${c.color} ${COLOR_NAMES[c.color]}`}>
-          {c.type === "critter" ? "🐭" : "🏠"}
-        </span>
-        <span className="duo-card-title">{c.name}</span>
         <span className="duo-card-points" title={`${c.points} points`}>
           {c.points}
         </span>
+        <span className="duo-card-kind">
+          <Icon name={`${c.color}type`} label={`${c.color} ${COLOR_NAMES[c.color]} card`} />
+        </span>
+        {marks && <span className="duo-card-marks">{marks}</span>}
       </span>
-      <span className="duo-card-text">
-        <Notation text={text} />
+      <span className="duo-card-name">
+        <span title={c.type === "critter" ? "Critter" : "Construction"}>{typeIcon(c)}</span>
+        <span className="duo-card-title">{c.name}</span>
       </span>
-      <span className="duo-sr">{CARD_INDEX[id]}</span>
+      <span className={`duo-card-text${textLength(c.text) > 62 ? " is-huge" : textLength(c.text) > 50 ? " is-longest" : textLength(c.text) > 34 ? " is-long" : ""}`}>
+        <span>
+          <Notation text={c.text} />
+        </span>
+      </span>
+      <span className="sr-only">{CARD_INDEX[id]}</span>
       {children && <span className="duo-card-extra">{children}</span>}
-      {tip && <CardTip c={c} rect={tip} />}
+      {tip}
     </>
   );
   if (!onClick) {

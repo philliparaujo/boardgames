@@ -11,6 +11,7 @@ const sushiGoParty: GameDefinition<SgpState, SgpAction> = {
   maxPlayers: MAX_PLAYERS,
   parseAction,
   reduce,
+  needsPlayer: (s, id) => !s.done && (s.pending ? s.pending.pid === id : !s.picks[id]),
   Component: SushiGoView as GameDefinition<SgpState, SgpAction>["Component"],
 };
 

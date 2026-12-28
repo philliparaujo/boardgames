@@ -70,10 +70,31 @@ function Nigiri({ v }: { v?: string }) {
   );
 }
 
-function Maki() {
+// Where a roll card's icons sit: middle x, y and size, for 1 to 5 of them.
+const ROLL_SPOTS: [number, number, number][][] = [
+  [[50, 45, 1]],
+  [[32, 46, 0.74], [68, 46, 0.74]],
+  [[50, 31, 0.6], [30, 54, 0.6], [70, 54, 0.6]],
+  [[32, 31, 0.54], [68, 31, 0.54], [32, 56, 0.54], [68, 56, 0.54]],
+  [[21, 31, 0.5], [50, 31, 0.5], [79, 31, 0.5], [35, 56, 0.5], [65, 56, 0.5]],
+];
+
+function Rolls({ n, children }: { n: number; children: ReactElement }) {
   return (
     <>
       <Shadow />
+      {ROLL_SPOTS[Math.min(Math.max(n, 1), 5) - 1].map(([x, y, s]) => (
+        <g key={`${x}-${y}`} transform={`translate(${x} ${y}) scale(${s}) translate(-50 -45)`}>
+          {children}
+        </g>
+      ))}
+    </>
+  );
+}
+
+function Maki() {
+  return (
+    <>
       <rect x={26} y={32} width={48} height={34} rx={5} fill={NORI} />
       <ellipse cx={50} cy={32} rx={24} ry={9} fill={RICE} stroke={RICE_EDGE} />
       <ellipse cx={50} cy={32} rx={10} ry={4} fill="#f2604f" />
@@ -87,7 +108,6 @@ function Maki() {
 function Uramaki() {
   return (
     <>
-      <Shadow />
       <rect x={26} y={32} width={48} height={34} rx={5} fill={RICE} stroke={RICE_EDGE} />
       {[30, 38, 46, 56, 64, 70, 34, 60].map((x, i) => (
         <ellipse key={i} cx={x} cy={i < 6 ? 60 + (i % 2) * 3 : 41} rx={1.2} ry={0.7} fill="#d9c79c" />
@@ -435,9 +455,9 @@ function Fruit({ v }: { v?: string }) {
 // One drawing per kind. A lookup table rather than a switch, to keep type narrowing simple.
 const ART: Record<Kind, (v?: string) => ReactElement> = {
   nigiri: (v) => <Nigiri v={v} />,
-  maki: () => <Maki />,
+  maki: (v) => <Rolls n={Number(v) || 1}><Maki /></Rolls>,
   temaki: () => <Temaki />,
-  uramaki: () => <Uramaki />,
+  uramaki: (v) => <Rolls n={Number(v) || 1}><Uramaki /></Rolls>,
   tempura: () => <Tempura />,
   sashimi: () => <Sashimi />,
   dumpling: () => <Dumpling />,

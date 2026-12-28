@@ -4,10 +4,8 @@ import { JOURNEY_POINTS } from "./data";
 // In-app rules summary of Everdell Duo's competitive mode, as this game plays it.
 export function RulesPanel() {
   return (
-    <details className="duo-rules">
-      <summary>
-        <strong>Rules</strong>
-      </summary>
+    <div className="duo-rules">
+      <h2>Everdell Duo rules</h2>
 
       <h4>Goal and setup</h4>
       <ul>
@@ -158,6 +156,6 @@ export function RulesPanel() {
         ))}
       </ul>
       <p>Hover over or focus a card for its full text.</p>
-    </details>
+    </div>
   );
 }

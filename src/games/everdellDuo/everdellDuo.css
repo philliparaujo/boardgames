@@ -1,743 +1,959 @@
-/* Everdell Duo. Everything is prefixed "duo" so it can't affect other games. */
+/* Everdell Duo: a storybook forest that changes with the seasons. Everything is prefixed
+   "duo" so it can't affect other games. */
+.theme-everdellDuo {
+  --bg: #d5e6b8;
+  --paper: #fffaf0;
+  --cream: #f3ead2;
+  --ink: #2c2a1c;
+  --muted: #5e5a43;
+  --line: #e2d8bb;
+  --line-strong: #b3a67c;
+  --accent: #2b6a3c;
+  --accent-dark: #1e4f2b;
+  --accent-ink: #ffffff;
+  --sun: #f6c445;
+  --sun-ink: #3a2800;
+  --danger: #a32a22;
+  --focus: #2c2a1c;
+  --font-display: "Fraunces", Georgia, serif;
+  --font-body: "Nunito", "Segoe UI", system-ui, sans-serif;
+}
+
 .duo {
+  --duo-bg: #cfe3b0;
+  --duo-mark: #2b6a3c;
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 12px;
+  flex-direction: column;
+  background: var(--duo-bg);
+  transition: background-color 0.6s;
+}
+.duo.is-winter {
+  --duo-bg: #cbe0ef;
+  --duo-mark: #2b5f86;
+}
+.duo.is-summer {
+  --duo-bg: #f6e595;
+  --duo-mark: #8a6200;
+}
+.duo.is-autumn {
+  --duo-bg: #f3c593;
+  --duo-mark: #97430f;
 }
 
-.duo-main {
-  flex: 3 1 640px;
-  min-width: 0;
-  display: grid;
-  gap: 12px;
-}
-
-.duo-side {
-  flex: 1 1 250px;
-  max-width: 320px;
-  min-width: 0;
-  display: grid;
-  gap: 12px;
-}
-
-/* On wide screens the page doesn't scroll, so the two columns do. */
-@media (min-width: 1000px) {
+/* Wide: the board, with your hand under it, and both cities beside it. */
+@media (min-width: 900px) {
   .duo {
     height: 100%;
-    flex-wrap: nowrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(330px, 38vw, 640px);
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas: "board side" "dock side";
   }
-  .duo-main,
-  .duo-side {
-    max-height: 100%;
-    overflow-y: auto;
+  .theme-everdellDuo {
+    --moments-right: clamp(330px, 38vw, 640px);
   }
 }
 
-.duo .duo-panel {
-  margin: 0;
-  padding: 10px 12px;
+/* --- Board: events, river, farms, meadow --- */
+.duo-board {
+  grid-area: board;
   min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 9px;
 }
-
-/* On narrow screens it's one column, with the player's controls pinned to the top. */
-@media (max-width: 999px) {
-  .duo-main,
-  .duo-side {
-    display: contents;
-  }
-  .duo .duo-panel {
-    flex: 1 1 100%;
-    box-sizing: border-box;
-  }
-  .duo .duo-choice,
-  .duo .duo-actions {
-    order: -1;
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    max-height: 50vh;
-    overflow-y: auto;
-  }
+.duo-caption,
+.duo-group h3 {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.15;
 }
-
-.duo-panel h3 {
-  margin: 0 0 6px;
-  font-size: 16px;
+.duo-caption small,
+.duo-group h3 small {
+  margin-left: 3px;
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 600;
 }
-
-.duo-panel p {
-  margin: 4px 0;
+.duo-caption small {
+  color: var(--muted);
 }
-
-.duo-panel.is-current {
-  border-color: var(--gold);
-  box-shadow: 0 0 0 2px var(--gold);
-}
-
-.duo-choice {
-  border: 2px solid var(--navy);
-}
-
-.duo-status {
+.duo-key {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 16px;
-  margin-bottom: 8px;
+  gap: 0 14px;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.3;
 }
-
-.duo-turn {
-  font-weight: 700;
-  color: var(--burgundy);
-}
-
-.duo .duo-board {
-  --duo-season-bg: #dfe6c3;
-  --duo-season-line: #b9c48f;
-  --duo-season-ink: #3c4a1c;
-  --duo-season-muted: #5d6b3a;
-  background: var(--duo-season-bg);
-  border-color: var(--duo-season-line);
-  transition: background-color 0.4s, border-color 0.4s;
-}
-
-/* The board takes the season's colour. */
-.duo .duo-board.is-winter {
-  --duo-season-bg: #dbe9f4;
-  --duo-season-line: #a9c3d8;
-  --duo-season-ink: #23415a;
-  --duo-season-muted: #46637b;
-}
-.duo .duo-board.is-spring {
-  --duo-season-bg: #e0ecc8;
-  --duo-season-line: #b4c98e;
-  --duo-season-ink: #3c4a1c;
-  --duo-season-muted: #5d6b3a;
-}
-.duo .duo-board.is-summer {
-  --duo-season-bg: #f6eeb4;
-  --duo-season-line: #d9c972;
-  --duo-season-ink: #5a4a10;
-  --duo-season-muted: #75652a;
-}
-.duo .duo-board.is-autumn {
-  --duo-season-bg: #f7dcbc;
-  --duo-season-line: #dfae7c;
-  --duo-season-ink: #6a3a12;
-  --duo-season-muted: #84552d;
-}
-
-/* Locations */
-.duo-events,
-.duo-places {
-  display: grid;
-  gap: 6px;
-}
-
 .duo-events {
-  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
-}
-
-/* River and Farms side by side, each with its own label. */
-.duo-places {
-  grid-template-columns: 2fr 4fr;
-  gap: 10px;
-}
-
-@media (max-width: 700px) {
-  .duo-places {
-    grid-template-columns: 1fr;
-  }
-}
-
-.duo-place-group h5 {
-  margin: 0 0 4px;
-  font-size: 13px;
-}
-
-.duo-place-group h5 small,
-.duo-section-title small {
-  margin-left: 6px;
-  color: var(--duo-season-muted);
-  font-size: 12px;
-  font-weight: 400;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.duo-place-row {
   display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+.duo-places {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
   gap: 6px;
 }
-
-.duo-place-row.is-river {
-  grid-template-columns: repeat(2, 1fr);
+/* River and Farms sit in their own strong colours, so neither fades into a season's background. */
+.duo-group {
+  display: grid;
+  gap: 3px 5px;
+  padding: 3px 5px 5px;
+  border-radius: 10px;
+  color: #fff;
 }
-
-.duo-place-row.is-farm {
-  grid-template-columns: repeat(4, 1fr);
+.duo-group h3 {
+  grid-column: 1 / -1;
 }
-
-.duo-place-row .duo-loc {
-  min-height: 52px;
-  justify-content: center;
+.duo-group.is-river {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: #1f6f86;
 }
-
-/* A label above each group on the board. */
-.duo-section-title {
-  margin: 12px 0 6px;
-  padding-bottom: 3px;
-  border-bottom: 1px solid var(--duo-season-line);
-  color: var(--duo-season-ink);
-  font-size: 13px;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+.duo-group.is-farm {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: #8a5f17;
 }
-
-.duo-loc {
+.duo-loc,
+.duo-journey {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding: 6px;
-  border: 1px solid rgba(42, 33, 24, 0.25);
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 3px 4px;
+  border: 2px solid rgba(44, 42, 28, 0.35);
   border-radius: 8px;
+  background: var(--paper);
   color: var(--ink);
-  font-size: 13px;
-  line-height: 1.25;
+  font-size: 12.5px;
+  line-height: 1.15;
   text-align: center;
 }
-
-.duo-loc small {
+.duo-event .duo-card-points,
+.duo-journey .duo-card-points {
+  height: 17px;
+  min-width: 17px;
   font-size: 12px;
+  line-height: 17px;
 }
-
-.duo-event {
-  background: #f6ead0;
-}
-
 .duo-event.is-claimed {
-  background: #d9d3c5;
+  background: #dcd6c3;
 }
-
 /* The Journey isn't a location: nobody places a worker there. */
 .duo-journey {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  padding: 6px;
-  border: 2px dashed var(--duo-season-line);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.35);
-  color: var(--ink);
-  font-size: 13px;
-  line-height: 1.25;
-  text-align: center;
+  border-style: dashed;
+  background: transparent;
 }
-
-.duo-journey small {
-  font-size: 11px;
-  font-style: italic;
-  color: var(--duo-season-muted);
-}
-
-.duo-river {
-  background: #bfdcdc;
-}
-
-.duo-farm {
-  background: #ead9a0;
-}
-
+/* You can place a worker here now. */
 .duo-loc.is-open {
   cursor: pointer;
-  border-color: var(--navy);
-  box-shadow: 0 0 0 1px var(--navy);
+  border-color: #1b5a2c;
+  box-shadow: 0 0 0 2px #a5e36a;
 }
-
-.duo-loc.is-ticked {
-  box-shadow: 0 0 0 3px var(--burgundy);
-}
-
 .duo-loc.is-open:hover {
-  filter: brightness(1.06);
+  background: #efffdc;
 }
-
+.duo-loc.is-ticked,
+.duo-loc.is-ticked:hover {
+  background: var(--sun);
+  border-color: var(--ink);
+}
 .duo-worker {
-  font-size: 18px;
+  position: absolute;
+  top: -7px;
+  left: -4px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 2px var(--ink);
+  font-size: 14px;
+}
+.duo-worker + .duo-worker {
+  left: 18px;
 }
 
-/* Meadow, with the Sun and Moon path between its rows. The 7 spaces line up with the
+/* The Meadow fills what's left. The 7 spaces of the path between its rows line up with the
    card edges, so a token touches the columns on both sides of it. */
 .duo-meadow {
-  margin: 0;
-  overflow-x: auto;
-  padding: 3px;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
-
 .duo-meadow-row {
+  flex: 1;
+  min-height: 0;
   display: grid;
-  grid-template-columns: repeat(6, minmax(112px, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
   gap: 6px;
-  min-width: 702px;
 }
-
 .duo-track {
+  flex: none;
   display: flex;
   justify-content: space-between;
-  min-width: 702px;
-  margin: 6px 0;
-  height: 30px;
   align-items: center;
-  border-radius: 15px;
-  background: #d8bf8a;
+  height: 22px;
+  border-radius: 11px;
+  background: #b98d4f;
 }
-
 .duo-space {
   display: flex;
   justify-content: center;
   align-items: center;
-  width: 44px;
-  height: 24px;
-  margin: 0 -22px;
-  border-radius: 12px;
+  width: 40px;
+  height: 18px;
+  margin: 0 -20px;
+  border-radius: 11px;
   background: rgba(255, 255, 255, 0.45);
-  font-size: 18px;
+  font-size: 15.5px;
 }
-
-/* The token's space is ringed, so it's clear which corner it's on. */
-.duo-space.has-sun {
-  background: #fff3c4;
-  box-shadow: 0 0 0 2px #e0a800;
-}
-
-.duo-space.has-moon {
-  background: #dfe9ff;
-  box-shadow: 0 0 0 2px #4a6fb5;
-}
-
-.duo-space.has-sun.has-moon {
-  background: linear-gradient(90deg, #fff3c4 50%, #dfe9ff 50%);
-  box-shadow: 0 0 0 2px #7a6a3a;
-}
-
-.duo-track-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 18px;
-  margin: 4px 2px 0;
-  font-size: 13px;
-}
-
-.duo-card-marks {
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  display: flex;
-  gap: 2px;
-  padding: 1px 4px;
-  border-radius: 9px;
-  background: rgba(255, 252, 245, 0.92);
-  font-size: 13px;
-  line-height: 16px;
-}
-
 .duo-space:first-child {
   margin-left: 0;
 }
-
 .duo-space:last-child {
   margin-right: 0;
 }
-
-/* Cards */
-.duo-cards,
-.duo-options {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
-  gap: 6px;
+/* The token's space is ringed, so it's clear which corner it's on. */
+.duo-space.has-sun {
+  background: #fff3c4;
+  box-shadow: 0 0 0 3px #d18f00;
+}
+.duo-space.has-moon {
+  background: #dfe9ff;
+  box-shadow: 0 0 0 3px #3a5fae;
+}
+.duo-space.has-sun.has-moon {
+  background: linear-gradient(90deg, #fff3c4 50%, #dfe9ff 50%);
 }
 
-.duo-options {
-  margin-bottom: 8px;
-}
+/* --- Cards --- */
+.duo-green { --card: #37702d; }
+.duo-red { --card: #96252f; }
+.duo-purple { --card: #5b3a94; }
+.duo-blue { --card: #235a83; }
+.duo-tan { --card: #7a5f3f; }
 
-/* Positioned, so the hidden full text stays inside the card. */
 .duo-card {
-  --card: #555;
-  position: relative;
+  position: relative; /* keeps the hidden full text inside the card */
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
   padding: 0;
-  border: 1px solid rgba(42, 33, 24, 0.35);
-  border-radius: 8px;
   overflow: hidden;
-  background: #fbf1dc;
+  border: 0;
+  border-radius: 9px;
+  background: #fdf3da;
   color: var(--ink);
-  font: inherit;
-  font-size: 12px;
-  line-height: 1.25;
+  font-size: 12.5px;
+  line-height: 1.2;
   text-align: left;
+  box-shadow: 0 1px 4px rgba(44, 42, 28, 0.4);
 }
-
 button.duo-card {
   cursor: pointer;
+  transition: transform 0.12s;
 }
-
 button.duo-card:hover {
-  filter: brightness(1.05);
+  transform: translateY(-3px);
 }
-
 .duo-card.is-empty {
-  min-height: 150px;
   background: none;
-  border-style: dashed;
+  border: 2px dashed color-mix(in srgb, var(--duo-mark) 50%, transparent);
+  box-shadow: none;
 }
-
 .duo-card.is-playable {
-  box-shadow: 0 0 0 2px var(--navy);
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--duo-mark);
 }
-
 /* Playable only through an ability, not by paying its cost. */
 .duo-card.is-playable.is-special {
   box-shadow: 0 0 0 2px #fff, 0 0 0 4px #7a4fc0;
 }
-
-.duo-card-via {
-  display: block;
-  padding: 1px 4px;
-  border-radius: 4px;
-  background: #7a4fc0;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 700;
+.duo-card.is-selected,
+.duo-card.is-playable.is-selected {
+  box-shadow: 0 0 0 3px var(--sun), 0 0 0 5px var(--ink);
 }
-
-
-.duo-card.is-selected {
-  box-shadow: 0 0 0 3px var(--burgundy);
-}
-
-.duo-green { --card: #3f7a35; }
-.duo-red { --card: #8e2430; }
-.duo-purple { --card: #5b3a94; }
-.duo-blue { --card: #2a5f86; }
-.duo-tan { --card: #7b6750; }
-
 .duo-card-art {
   position: relative;
-  display: block;
-  height: 84px;
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.1)) var(--card);
-  background-size: cover;
-  background-position: center 20%;
+  flex: 1 1 0;
+  min-height: 30px;
+  overflow: hidden;
+  background: var(--card) center 22% / cover;
 }
-
+/* Cards without a picture show their type. */
+.duo-card-blank {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 25px;
+  background: linear-gradient(rgba(255, 255, 255, 0.28), transparent);
+}
 .duo-card-cost {
   position: absolute;
   top: 3px;
   left: 3px;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  align-items: flex-start;
+  gap: 4px;
+  padding: 1px 4px;
+  border-radius: 9px;
+  background: #fffaf0;
+  font-size: 13px;
 }
-
+.duo-card-cost:empty {
+  display: none;
+}
 .duo-card-cost .duo-count {
-  padding: 0 4px;
-  border-radius: 8px;
-  background: rgba(255, 252, 245, 0.92);
+  gap: 0;
 }
-
-.duo-card-guess {
+.duo-card-cost .duo-icon {
+  width: 14px;
+  height: 14px;
+}
+.duo-card-points {
+  display: inline-block;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 10px;
+  background: var(--sun);
+  color: var(--sun-ink);
+  font-weight: 800;
+  line-height: 20px;
+  text-align: center;
+}
+.duo-card-art .duo-card-points {
   position: absolute;
   top: 3px;
   right: 3px;
-  width: 18px;
-  height: 18px;
-  border-radius: 9px;
-  background: var(--ink);
-  color: #fff;
-  font-weight: 700;
-  line-height: 18px;
-  text-align: center;
 }
-
-/* The name band, as printed: type, color, NAME, points. */
+.duo-card-marks,
+.duo-card-kind {
+  position: absolute;
+  bottom: 3px;
+  right: 3px;
+  display: flex;
+  padding: 1px 4px;
+  border-radius: 10px;
+  background: #fffaf0;
+  font-size: 14px;
+  line-height: 17px;
+}
+.duo-card-kind {
+  right: auto;
+  left: 3px;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 2px;
+}
+/* Too short a picture for both the cost and this; the band's colour still shows it. */
+@media (min-width: 900px) and (max-height: 779px) {
+  .duo-meadow .duo-card-kind {
+    display: none;
+  }
+}
+.duo-star {
+  color: #6b6b6b;
+}
 .duo-card-name {
   display: flex;
   align-items: center;
-  gap: 3px;
-  padding: 3px 4px;
+  gap: 4px;
+  min-height: 18px;
+  padding: 1px 4px;
   background: var(--card);
   color: #fff;
-  font-weight: 700;
-  font-size: 10.5px;
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.05;
 }
-
-.duo-card-type {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  width: 16px;
-  height: 16px;
-  border-radius: 8px;
-  background: rgba(255, 252, 245, 0.9);
-  font-size: 11px;
-}
-
-.duo-card-star {
-  position: absolute;
-  bottom: 3px;
-  left: 3px;
-}
-
-.duo-star {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 9px;
-  background: rgba(255, 252, 245, 0.9);
-  color: #8d8d8d;
-  font-size: 14px;
-}
-
 .duo-card-title {
   flex: 1;
   min-width: 0;
 }
-
-.duo-card-points {
-  display: inline-block;
-  min-width: 18px;
-  height: 18px;
-  border-radius: 9px;
-  background: var(--gold);
-  color: var(--ink);
-  line-height: 18px;
-  text-align: center;
-}
-
-/* The effect, centered on parchment like the printed cards. */
 .duo-card-text {
-  flex: 1;
-  display: block;
-  padding: 5px 6px 6px;
-  background: #f5e9cc;
-  font-size: 12px;
-  line-height: 1.5;
+  flex: none;
+  padding: 3px 5px;
   text-align: center;
 }
-
-.duo-card-text .duo-icon {
-  width: 18px;
-  height: 18px;
+/* Longer texts are set smaller, so the whole effect shows. */
+.duo-card-text > span {
+  display: block;
+  font-size: 11.5px;
+  line-height: 14px;
 }
-
-/* Shown first on red cards and purple cards, on a line of their own. */
-.duo-card-text .duo-worker-spot,
-.duo-card-text .duo-end-points {
-  display: flex;
-  width: fit-content;
-  margin: 0 auto 2px;
+.duo-card-text.is-long > span {
+  font-size: 11px;
+  line-height: 13px;
 }
-
-.duo-worker-spot {
-  padding: 1px 7px;
-  border: 1px solid rgba(42, 33, 24, 0.5);
-  border-radius: 50%;
+.duo-card-text.is-longest > span {
+  font-size: 10.5px;
+  line-height: 12px;
+}
+.duo-card-text.is-huge {
+  padding: 2px 3px;
+}
+.duo-card-text.is-huge > span {
   font-size: 10px;
+  line-height: 11px;
 }
-
+.duo-card-text .duo-icon {
+  width: 13px;
+  height: 13px;
+  margin: -1px 0;
+}
+.duo-card-text.is-huge .duo-icon {
+  width: 11px;
+  height: 11px;
+}
+/* The longest texts take some of the picture's room. */
+.duo-card-art:has(~ .is-longest, ~ .is-huge) {
+  min-height: 24px;
+}
+.duo-card-text .duo-card-arrow > span {
+  font-size: 12px;
+}
+@media (min-height: 780px) {
+  .duo-card-text > span {
+    font-size: 12.5px;
+    line-height: 15px;
+  }
+  .duo-card-text.is-long > span {
+    font-size: 12px;
+    line-height: 14px;
+  }
+  .duo-card-text.is-longest > span,
+  .duo-card-text.is-huge > span {
+    font-size: 11.5px;
+    line-height: 13px;
+  }
+  .duo-card-text .duo-icon {
+    width: 15px;
+    height: 15px;
+  }
+  .duo-card-name {
+    font-size: 13px;
+  }
+}
+/* Shown first on red cards and purple cards. */
+.duo-worker-spot {
+  margin-right: 3px;
+  padding: 1px 5px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  font-size: 12px;
+}
 .duo-end-points {
   justify-content: center;
-  min-width: 22px;
-  height: 22px;
-  border-radius: 11px;
-  background: var(--gold);
-  box-shadow: inset 0 0 0 2px rgba(120, 80, 0, 0.35);
-  color: var(--ink);
+  min-width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--sun);
+  color: var(--sun-ink);
   font-weight: 800;
-  line-height: 22px;
 }
-
 .duo-activate {
-  color: #b48a2c;
+  color: #8a6200;
   font-size: 15px;
 }
-
 .duo-trade {
   margin: 0 2px;
   color: #6b3f1d;
-  font-size: 11px;
+  font-size: 12px;
 }
-
 .duo-neq {
   margin: 0 1px;
   font-weight: 800;
 }
-
-/* Full text while hovering a card. Drawn on the page body. */
-.duo-card-tip {
-  --card: #555;
-  position: fixed;
-  z-index: 1000;
-  padding: 8px 10px;
-  border: 1px solid rgba(42, 33, 24, 0.35);
-  border-top: 4px solid var(--card);
-  border-radius: 8px;
-  background: #fffaf0;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
-  color: var(--ink);
-  font-size: 13px;
-  line-height: 1.35;
-  pointer-events: none;
-}
-
-.duo-card-tip p {
-  margin: 4px 0 0;
-}
-
-.duo-card-tip-meta {
-  color: #6b5d4c;
-  font-size: 12px;
-}
-
-.duo-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-.duo-card-extra {
+.duo-card-extra:not(:empty) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
-  padding: 2px 6px 4px;
-  border-top: 1px dashed rgba(42, 33, 24, 0.3);
+  justify-content: center;
+  gap: 0 6px;
+  padding: 1px 3px;
+  background: #ffe7a3;
+  font-weight: 700;
+}
+.duo-card-extra .duo-worker {
+  position: static;
+  width: auto;
+  height: auto;
+  background: none;
+  box-shadow: none;
+}
+.duo-card-via {
+  flex: 1;
+  margin: -1px -3px;
+  padding: 2px 4px;
+  background: #6a40ae;
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: center;
 }
 
-/* Counts and icons */
+/* Full text while hovering a card. Drawn on the page body. */
+.duo-card-tip {
+  position: fixed;
+  z-index: 1000;
+  padding: 10px 12px;
+  border-top: 6px solid var(--card);
+  border-radius: 10px;
+  background: #fffaf0;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.35);
+  color: #2c2a1c;
+  font-size: 14px;
+  line-height: 1.35;
+  pointer-events: none;
+}
+.duo-card-tip strong {
+  font-size: 15.5px;
+}
+.duo-card-tip p {
+  margin: 5px 0 0;
+}
+.duo-card-tip-meta {
+  color: #5e5a43;
+  font-size: 14px;
+}
+
+/* --- Counts and symbols --- */
 .duo-count {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  font-weight: 700;
+  font-weight: 800;
   white-space: nowrap;
 }
-
-.duo-item-text {
-  margin-left: 2px;
+.duo-each {
+  font-weight: 800;
+  white-space: nowrap;
+}
+.duo-each .duo-icon {
+  width: 13px;
+  height: 13px;
+}
+.duo-event .duo-count + .duo-count {
+  margin-left: 5px;
+}
+.duo-event .duo-count {
+  flex-wrap: wrap;
+  justify-content: center;
   white-space: normal;
 }
-
+.duo-item-text {
+  margin-left: 2px;
+  font-weight: 600;
+  white-space: normal;
+}
 .duo-icon {
-  width: 16px;
-  height: 16px;
+  width: 17px;
+  height: 17px;
   object-fit: contain;
   vertical-align: middle;
 }
-
-/* Card symbols, written {name} in card text */
+.duo-place .duo-icon {
+  width: 19px;
+  height: 19px;
+}
 .duo-sym {
   display: inline-flex;
   align-items: center;
   vertical-align: middle;
   line-height: 1;
 }
-
 .duo-card-arrow {
   position: relative;
-  margin-right: 2px;
+  margin: 0 4px 0 1px;
 }
-
 .duo-card-arrow > span {
   position: absolute;
-  right: -4px;
+  right: -5px;
   bottom: -3px;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 900;
 }
-
-.duo-card-arrow.is-up > span { color: #2f7d2a; }
+.duo-card-arrow.is-up > span { color: #1f7a24; }
 .duo-card-arrow.is-down > span { color: #b3261e; }
-
 .duo-card-arrow > .duo-card-arrow-meadow {
-  top: -4px;
+  top: -5px;
   left: -4px;
   right: auto;
   bottom: auto;
-  font-size: 9px;
+  font-size: 12px;
 }
 
-.duo-rules h4 {
-  margin: 10px 0 4px;
+/* --- Side column: season, players and their cities, log --- */
+.duo-side {
+  grid-area: side;
+  min-height: 0;
+  overflow: hidden auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 5px 9px 8px;
+  background: var(--paper);
+}
+.duo-season {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 800;
+}
+.duo-season h2 {
+  margin: 0;
+  margin-right: auto;
+  color: var(--duo-mark);
+  font-size: 21px;
+}
+.duo-season > span:not(.ui-popover) {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.duo-player {
+  padding: 7px 8px 8px;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  border-left: 7px solid var(--duo-pc);
+  background: var(--cream);
+}
+/* Whose turn it is: their colour fills the heading and frames the whole city. */
+.duo-player.is-current {
+  border-color: var(--duo-pc);
+  box-shadow: 0 0 0 2px var(--duo-pc), 0 4px 14px rgba(44, 42, 28, 0.35);
+}
+.duo-player.is-current > header {
+  margin: -7px -8px 8px;
+  padding: 7px 8px;
+  background: var(--duo-pc);
+}
+.duo-player.is-current h3 {
+  color: #fff;
+}
+.duo-player.is-current .duo-supply {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--paper);
+}
+.duo-turn {
+  padding: 1px 11px;
+  border-radius: 999px;
+  background: var(--sun);
+  color: var(--sun-ink);
+  font: 800 14px/1.5 var(--font-body);
+  white-space: nowrap;
+}
+.duo-player > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin-bottom: 6px;
+}
+.duo-player h3 {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  font-size: 16.5px;
+}
+.duo-supply {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.duo-supply .duo-icon {
+  width: 17px;
+  height: 17px;
+}
+.duo-free i {
+  font-style: normal;
+  font-size: 16.5px;
+}
+.duo-free .is-out {
+  filter: grayscale(1);
+  opacity: 0.3;
+}
+.duo-empty {
+  margin: 0;
+  color: var(--muted);
+}
+/* Every card in the city, as it was played. */
+.duo-city {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 7px;
+}
+.duo-city .duo-card {
+  min-height: 116px;
+}
+.duo-city .duo-card-art {
+  min-height: 42px;
+}
+.duo-city .duo-card-name {
+  padding: 1px 3px;
+  font-size: 11.5px;
+  letter-spacing: -0.01em;
+}
+.duo-city .duo-card-title {
+  overflow-wrap: anywhere;
+}
+@media (min-width: 1300px) and (min-height: 780px) {
+  .duo-city {
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  }
+  .duo-city .duo-card {
+    min-height: 148px;
+  }
+}
+.duo-log {
+  margin-top: auto;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.duo-log h3 {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 2px;
+  font-size: 15px;
+}
+.duo-log button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 700 14px var(--font-body);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.duo-log ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.duo-log .is-all {
+  max-height: 220px;
+  overflow-y: auto;
+}
+.duo-log li {
+  padding: 2px 0;
 }
 
-.duo-rules ul {
-  margin: 4px 0;
-  padding-left: 18px;
+/* --- Your hand and actions --- */
+.duo-dock {
+  grid-area: dock;
+  min-width: 0;
+  background: #26402d;
+  color: #f8f4e4;
+  border-top: 4px solid transparent;
+}
+.duo-dock.is-turn {
+  border-top-color: var(--sun);
+}
+.duo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-height: 46px;
+  max-height: 34dvh;
+  overflow-y: auto;
+  padding: 5px 12px;
+}
+.duo-actions p {
+  flex: 1 1 150px;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.25;
+}
+.duo-actions strong {
+  font-family: var(--font-display);
+  font-size: 16.5px;
+}
+.duo-actions em {
+  color: #ffdf94;
+  font-style: normal;
+}
+.duo-actions [role="alert"] {
+  color: #ffb8ae;
+}
+.duo-actions .btn {
+  min-height: 36px;
+  padding: 4px 12px;
+}
+.duo-actions .btn-primary {
+  background: var(--sun);
+  border-color: var(--sun);
+  color: var(--sun-ink);
+}
+.duo-choice.is-on {
+  background: var(--sun);
+}
+.duo-hand {
+  display: flex;
+  gap: 9px;
+  height: 134px;
+  padding: 5px 12px 9px;
+  overflow-x: auto;
+}
+.duo-hand > p {
+  margin: auto;
+}
+.duo-hand .duo-card {
+  flex: 1 0 100px;
+  max-width: 124px;
+}
+@media (min-height: 780px) {
+  .duo-hand {
+    height: 164px;
+  }
+  .duo-hand .duo-card {
+    flex-basis: 112px;
+    max-width: 144px;
+  }
+}
+.duo-options {
+  background: #3b5d44;
 }
 
+.duo-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.duo-option input {
+  width: 20px;
+  height: 20px;
+}
 .duo-rules li {
-  margin: 2px 0;
+  margin: 4px 0;
 }
-
 .duo-symbols {
   list-style: none;
   padding-left: 0 !important;
 }
 
-.duo-supply {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
+/* Short windows: headings give their room to the cards. */
+@media (min-width: 900px) and (max-height: 699px) {
+  .duo-caption {
+    display: none;
+  }
+  .duo-group {
+    padding: 4px 5px;
+  }
+  .duo-group h3 {
+    grid-column: auto;
+    align-self: center;
+  }
+  .duo-group h3 small {
+    display: none;
+  }
+  .duo-group.is-river {
+    grid-template-columns: auto repeat(2, minmax(0, 1fr));
+  }
+  .duo-group.is-farm {
+    grid-template-columns: auto repeat(4, minmax(0, 1fr));
+  }
+  .duo-key span:last-child {
+    display: none;
+  }
+  .duo-hand {
+    height: 124px;
+  }
 }
 
-.duo-supply .duo-icon {
-  width: 20px;
-  height: 20px;
+/* --- Narrow: one column, your hand and actions pinned to the bottom --- */
+@media (max-width: 899px) {
+  .duo-side {
+    display: contents;
+  }
+  .duo-season {
+    order: -1;
+    position: sticky;
+    top: 0;
+    z-index: 21;
+    padding: 3px 9px;
+    background: var(--paper);
+  }
+  .duo-player {
+    order: 2;
+    margin: 0 9px 8px;
+    background: var(--paper);
+  }
+  .duo-log {
+    order: 3;
+    margin: 0 9px 10px;
+    padding: 8px;
+    border-radius: 12px;
+    background: var(--paper);
+  }
+  .duo-dock {
+    order: 5;
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+  }
+  .duo-meadow {
+    flex: none;
+  }
+  .duo-meadow-row {
+    flex: none;
+    height: 126px;
+  }
+  .duo-hand {
+    height: 124px;
+  }
+  .duo-actions .btn {
+    min-height: 34px;
+    padding: 3px 9px;
+    font-size: 14px;
+  }
 }
-
-.duo-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.duo-scores {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.duo-scores th,
-.duo-scores td {
-  padding: 2px 4px;
-  text-align: left;
-}
-
-.duo-scores tr:last-child > * {
-  border-top: 1px solid var(--line-strong);
-  font-weight: 700;
-}
-
-.duo-log {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  max-height: 260px;
-  overflow-y: auto;
-  font-size: 13px;
+/* Phones: nothing fits seven across, so events wrap and the Meadow scrolls sideways. */
+@media (max-width: 639px) {
+  .duo-events {
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  }
+  .duo-places {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .duo-meadow {
+    overflow-x: auto;
+    margin: 0 -9px;
+    padding: 5px 9px;
+  }
+  .duo-meadow-row {
+    grid-template-columns: repeat(6, 114px);
+  }
+  .duo-track {
+    width: 714px;
+  }
+  .duo-hand {
+    height: 138px;
+  }
+  .duo-hand .duo-card {
+    flex-basis: 114px;
+  }
+  .duo-actions p {
+    flex-basis: 100%;
+  }
+  .duo-actions .btn {
+    flex: 1 1 auto;
+  }
 }

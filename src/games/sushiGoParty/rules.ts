@@ -2,12 +2,15 @@ import { GameDoc, GamePlayer } from "../../types";
 import {
   COLOR,
   COPIES,
+  CUSTOM_MENU,
+  customMenu,
   dessertDraw,
   DESSERT_KINDS,
   FRUIT_CARDS,
   FRUITS,
   fruitsOf,
   handSize,
+  iconsOf,
   Kind,
   KINDS,
   label,
@@ -18,6 +21,7 @@ import {
   NIGIRI_VALUE,
   ONIGIRI_SHAPES,
   PRESETS,
+  ROLL_COPIES,
   ROLL_ICONS,
 } from "./data";
 import { Bonus, Eff, Pick, Played, SgpCard, SgpState, Step, Targets, Want } from "./types";
@@ -33,7 +37,7 @@ const DUMPLING_POINTS = [0, 1, 3, 6, 10, 15];
 const FRUIT_POINTS = [-2, 0, 1, 3, 6, 10];
 
 export type SgpAction =
-  | { type: "start"; menu: string }
+  | { type: "start"; menu: string; cards?: Kind[] } // cards: only for a custom menu
   | { type: "pick"; cardId: number; targets?: Targets; bonuses?: Bonus[] }
   | { type: "menuPick"; cardId: number; targets?: Targets };
 
@@ -142,7 +146,7 @@ export function parseAction(action: unknown): SgpAction {
   switch (a.type) {
     case "start":
       if (typeof a.menu !== "string") throw new Error('Action "start" needs a menu');
-      return { type: "start", menu: a.menu };
+      return a.menu === CUSTOM_MENU ? { type: "start", menu: a.menu, cards: customMenu(a.cards).cards } : { type: "start", menu: a.menu };
     case "pick":
       return {
         type: "pick",
@@ -162,7 +166,7 @@ export function parseAction(action: unknown): SgpAction {
 // Applies one action. Throws an Error for invalid actions; the caller discards the result.
 export function reduce(game: GameDoc<SgpState>, action: unknown, playerId: string): GameDoc<SgpState> {
   const act = parseAction(action);
-  if (act.type === "start") return start(game, playerId, act.menu);
+  if (act.type === "start") return start(game, playerId, act.menu, act.cards);
 
   if (game.status === "finished" || game.state?.done) throw new Error("The game is over");
   if (game.status !== "started" || !game.state) throw new Error("The game hasn't started");
@@ -175,12 +179,12 @@ export function reduce(game: GameDoc<SgpState>, action: unknown, playerId: strin
   return { ...game, status: s.done ? "finished" : "started", state: s };
 }
 
-function start(game: GameDoc<SgpState>, playerId: string, menuId: string): GameDoc<SgpState> {
+function start(game: GameDoc<SgpState>, playerId: string, menuId: string, cards?: Kind[]): GameDoc<SgpState> {
   if (game.status !== "waiting") throw new Error("The game has already started");
   if (playerId !== game.createdBy) throw new Error("Only the host can start the game");
   const n = game.players.length;
   if (n < MIN_PLAYERS) throw new Error(`Need at least ${MIN_PLAYERS} players to start`);
-  const preset = PRESETS.find((p) => p.id === menuId);
+  const preset = menuId === CUSTOM_MENU ? customMenu(cards) : PRESETS.find((p) => p.id === menuId);
   if (!preset) throw new Error("Unknown menu");
   const problem = menuProblem(preset, n);
   if (problem) throw new Error(problem);
@@ -194,12 +198,15 @@ function newState(preset: MenuPreset, players: GamePlayer[]): SgpState {
   let id = 1;
   const base: SgpCard[] = [];
   const pool: SgpCard[] = [];
-  for (const v of NIGIRI_TYPES) for (let i = 0; i < NIGIRI_COPIES; i++) base.push({ id: id++, kind: "nigiri", v });
+  for (const v of NIGIRI_TYPES) for (let i = 0; i < NIGIRI_COPIES[v]; i++) base.push({ id: id++, kind: "nigiri", v });
   for (const kind of preset.cards) {
     const count = COPIES[kind] ?? 0;
+    // The icons on each roll card, e.g. four 1s, five 2s and three 3s for maki.
+    const icons = (ROLL_ICONS[kind] ?? []).flatMap((v, i) => Array<string>(ROLL_COPIES[kind]?.[i] ?? 0).fill(v));
     for (let i = 0; i < count; i++) {
       const card: SgpCard = { id: id++, kind };
       if (kind === "onigiri") card.v = ONIGIRI_SHAPES[i % ONIGIRI_SHAPES.length];
+      if (icons.length) card.v = icons[i];
       if (kind === "fruit") card.v = FRUIT_CARDS[i % FRUIT_CARDS.length];
       (isDessert(kind) ? pool : base).push(card);
     }
@@ -505,7 +512,7 @@ function uramakiIcons(s: SgpState, pid: string): number {
   return (s.tableau[pid] ?? []).reduce((sum, e) => {
     if (e.flipped) return sum;
     const eff = effOf(e);
-    return sum + (eff.kind === "uramaki" ? ROLL_ICONS.uramaki ?? 0 : 0);
+    return sum + (eff.kind === "uramaki" ? iconsOf(eff.kind, eff.v) : 0);
   }, 0);
 }
 
@@ -622,7 +629,12 @@ export function scoreRound(s: SgpState): Record<string, number> {
   }
 
   // Maki rolls: most and second most (by icons). Temaki: most, and fewest loses points.
-  const maki = Object.fromEntries(order.map((p) => [p, count(p, "maki") * (ROLL_ICONS.maki ?? 0)]));
+  const makiIcons = (p: string) =>
+    live(p).reduce((sum, e) => {
+      const eff = effOf(e);
+      return sum + (eff.kind === "maki" ? iconsOf(eff.kind, eff.v) : 0);
+    }, 0);
+  const maki = Object.fromEntries(order.map((p) => [p, makiIcons(p)]));
   const makiAward = rankAward(maki, order.length <= 5 ? [6, 3] : [6, 4, 2]);
   const temaki = Object.fromEntries(order.map((p) => [p, count(p, "temaki")]));
   const temakiAward = rankAward(temaki, [4]);

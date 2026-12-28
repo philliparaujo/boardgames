@@ -30,7 +30,6 @@ describe("PlayersPanel city power", () => {
         me="a"
         nameOf={(p) => p}
         colorOf={() => "#000"}
-        compact
       />,
     );
     expect(html).toContain("powers 1");

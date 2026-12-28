@@ -60,7 +60,7 @@ describe("EverdellDuoView", () => {
 
   it("shows the final scores", () => {
     const state = { ...playing.state!, current: null, results: finalResults(playing.state!) };
-    expect(render({ ...playing, status: "finished", state }, hare)).toContain("wins!");
+    expect(render({ ...playing, status: "finished", state }, hare)).toMatch(/wins!|You win!|It&#x27;s a tie!/);
   });
 
   it("only uses known symbols in card text, and marks every red card as a worker spot", () => {

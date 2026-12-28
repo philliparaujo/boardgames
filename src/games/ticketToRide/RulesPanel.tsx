@@ -1,12 +1,9 @@
 // In-app rules summary, following the official Ticket to Ride: Europe rules.
 export function RulesPanel() {
   return (
-    <details>
-      <summary>
-        <strong>Rules</strong>
-      </summary>
-
-      <h4>Setup</h4>
+    <>
+      <h2>Ticket to Ride: Europe</h2>
+      <h3>Setup</h3>
       <ul>
         <li>Each player starts with 45 trains, 3 stations and 4 train cards.</li>
         <li>Five cards are face-up. If 3 or more of them are rainbows, all five are discarded and replaced.</li>
@@ -16,7 +13,7 @@ export function RulesPanel() {
         </li>
       </ul>
 
-      <h4>On your turn</h4>
+      <h3>On your turn</h3>
       <p>Do one of these:</p>
       <ul>
         <li>
@@ -38,7 +35,7 @@ export function RulesPanel() {
         </li>
       </ul>
 
-      <h4>Tunnels</h4>
+      <h3>Tunnels</h3>
       <p>
         After you lay down the cards, the top 3 cards of the deck are revealed. Each one matching the color you
         played, or any rainbow, costs one more card of that color (or a rainbow). If you paid only with
@@ -46,19 +43,19 @@ export function RulesPanel() {
         won't pay, you take your cards back and your turn ends.
       </p>
 
-      <h4>Parallel routes</h4>
+      <h3>Parallel routes</h3>
       <p>
         One player can't claim both routes between the same two cities. With 2–3 players, only one of the pair
         can be claimed in the whole game.
       </p>
 
-      <h4>End of game</h4>
+      <h3>End of game</h3>
       <p>
         When a player ends their turn with 2 or fewer trains, the last round begins: every player, including
         that one, gets one final turn.
       </p>
 
-      <h4>Scoring</h4>
+      <h3>Scoring</h3>
       <ul>
         <li>Routes: 1 train = 1 pt, 2 = 2, 3 = 4, 4 = 7, 6 = 15, 8 = 21.</li>
         <li>Destination tickets: add the points if your routes connect both cities; subtract them if not.</li>
@@ -77,6 +74,6 @@ export function RulesPanel() {
           then the European Express.
         </li>
       </ul>
-    </details>
+    </>
   );
 }

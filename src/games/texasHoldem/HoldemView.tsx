@@ -1,6 +1,9 @@
 import { CSSProperties, useEffect, useState } from "react";
 import { GameRecord } from "../../types";
-import { SoundToggle } from "../powerGrid/SoundToggle";
+import { MomentStack, newEntries, useMoments, useStateChange } from "../../ui/Moments";
+import { ResultsDialog, useResults } from "../../ui/Results";
+import { GameMenu, Popover } from "../../ui/shell";
+import { WaitingRoom } from "../../ui/WaitingRoom";
 import { GameViewProps } from "../types";
 import { bestHand, cardLabel, CATEGORIES, isRed, suitSymbol } from "./cards";
 import { ChipGraph } from "./ChipGraph";
@@ -18,6 +21,7 @@ import {
   toCall,
 } from "./rules";
 import { useHoldemSounds } from "./sounds";
+import { standings, useFrames } from "./staging";
 import { Card, HoldemAction, HoldemState } from "./types";
 
 const STREET_NAMES = {
@@ -71,22 +75,22 @@ function moveOf(text: string): Move | null {
 export function PlayingCard({
   card,
   hidden,
+  mark = "",
 }: {
   card?: Card;
   hidden?: boolean;
+  mark?: string; // extra class, e.g. for cards in the winning hand
 }) {
   if (hidden || !card) {
     return (
-      <span
-        className="holdem-card holdem-card-back"
-        aria-label="Face-down card"
-      />
+      <span className="holdem-card holdem-card-back" role="img" aria-label="Face-down card" />
     );
   }
   const rank = card[0] === "T" ? "10" : card[0];
   return (
     <span
-      className={`holdem-card${isRed(card) ? " holdem-red" : ""}`}
+      className={`holdem-card${isRed(card) ? " holdem-red" : ""} ${mark}`}
+      role="img"
       aria-label={cardLabel(card)}
     >
       <span className="holdem-card-corner" aria-hidden>
@@ -112,10 +116,31 @@ export function HoldemView({
   const [raiseTo, setRaiseTo] = useState<number | null>(null);
   const [chipsOption, setChipsOption] = useState(DEFAULT_CHIPS);
   const [blindOption, setBlindOption] = useState(DEFAULT_BIG_BLIND);
-  const { muted, toggleMute } = useHoldemSounds(game.state, playerId);
+  const [foldAsked, setFoldAsked] = useState(false);
+  // What's on the table right now: the real state, or a frame of a hand being played back.
+  const { frame, skip } = useFrames(game.state);
+  const { muted, toggleMute } = useHoldemSounds(frame?.state ?? game.state, playerId);
+  const { moments, push } = useMoments();
+  const [showResults, setShowResults] = useResults(!!frame?.state.winner, 2500);
 
   // A raise amount only makes sense for the position it was typed in.
-  useEffect(() => setRaiseTo(null), [game.version]);
+  useEffect(() => {
+    setRaiseTo(null);
+    setFoldAsked(false);
+  }, [game.version]);
+
+  useStateChange(frame?.state, (prev, next) => {
+    const news = newEntries(prev.log, next.log)
+      .filter((l) => l.by && l.by !== playerId && !/^(posts|takes|is out)/.test(l.text))
+      .map((l) => ({
+        text: `${nameOf(l.by!)} ${l.text}`,
+        color: playerColor(next.order.indexOf(l.by!)),
+      }));
+    push(
+      ...news,
+      ...(next.current === playerId && prev.current !== playerId ? [{ text: "Your turn", tone: "turn" as const }] : []),
+    );
+  });
 
   async function send(action: HoldemAction) {
     setBusy(true);
@@ -131,85 +156,63 @@ export function HoldemView({
 
   const nameOf = (id: string) =>
     game.players.find((p) => p.id === id)?.name ?? id;
-  const s = game.state;
+  const s = frame?.state ?? game.state;
 
   if (game.status === "waiting" || !s) {
     const blinds = BIG_BLIND_OPTIONS.filter((bb) => bb * 10 <= chipsOption);
     return (
-      <section className="panel" style={{ maxWidth: 520 }}>
-        <h2>Texas Hold'em</h2>
-        <p className="muted">
-          No-limit Texas Hold'em for 2 to 8 players. Everyone starts with the
-          same chips; the last player with chips wins.
-        </p>
-        <ul>
-          {game.players.map((p) => (
-            <li key={p.id}>{p.name}</li>
-          ))}
-        </ul>
-        {playerId === game.createdBy ? (
-          <>
-            <p className="holdem-options">
-              <label>
-                Starting chips{" "}
-                <select
-                  value={chipsOption}
-                  onChange={(e) => {
-                    const chips = Number(e.target.value);
-                    setChipsOption(chips);
-                    if (blindOption * 10 > chips)
-                      setBlindOption(BIG_BLIND_OPTIONS[0]);
-                  }}
-                >
-                  {CHIP_OPTIONS.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Blinds{" "}
-                <select
-                  value={blindOption}
-                  onChange={(e) => setBlindOption(Number(e.target.value))}
-                >
-                  {blinds.map((bb) => (
-                    <option key={bb} value={bb}>
-                      {bb / 2}/{bb}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </p>
-            <button
-              className="btn btn-primary"
-              disabled={busy || game.players.length < MIN_PLAYERS}
-              onClick={() =>
-                send({
-                  type: "start",
-                  startingChips: chipsOption,
-                  bigBlind: blindOption,
-                })
-              }
-            >
-              {game.players.length < MIN_PLAYERS
-                ? "Waiting for another player"
-                : "Start game"}
-            </button>
-          </>
-        ) : (
-          <p className="muted">Waiting for the host to start.</p>
-        )}
-        {error && <p role="alert">{error}</p>}
-      </section>
+      <WaitingRoom
+        game={game}
+        playerId={playerId}
+        title="Texas Hold'em"
+        about="No-limit poker. Everyone starts with the same chips, and the last player with chips wins."
+        minPlayers={MIN_PLAYERS}
+        rules={<HoldemRules />}
+        busy={busy}
+        error={error}
+        onStart={() => send({ type: "start", startingChips: chipsOption, bigBlind: blindOption })}
+        options={
+          <div className="holdem-options">
+            <label>
+              Starting chips
+              <select
+                className="field"
+                value={chipsOption}
+                onChange={(e) => {
+                  const chips = Number(e.target.value);
+                  setChipsOption(chips);
+                  if (blindOption * 10 > chips) setBlindOption(BIG_BLIND_OPTIONS[0]);
+                }}
+              >
+                {CHIP_OPTIONS.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Blinds
+              <select className="field" value={blindOption} onChange={(e) => setBlindOption(Number(e.target.value))}>
+                {blinds.map((bb) => (
+                  <option key={bb} value={bb}>
+                    {bb / 2}/{bb}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        }
+      />
     );
   }
 
   const me = s.seats[playerId] ? playerId : null; // null for spectators
   const mySeat = me ? s.seats[me] : null;
   const myTurn = !!me && s.current === me;
-  const canAct = myTurn && !busy;
+  // While a finished hand is still being played back, the buttons wait for the real table.
+  const live = !!game.state && game.state.hand === s.hand && game.state.current === s.current;
+  const canAct = myTurn && live && !busy;
   const result = s.result;
   const pot = potTotal(s);
   const owed = me ? toCall(s, me) : 0;
@@ -230,7 +233,7 @@ export function HoldemView({
   };
   const seatX = (cos: string) =>
     `50% + ${cos} * min(43%, 50% - var(--seat-w) / 2 - 4px)`;
-  const seatY = (sin: string) => `50% + ${sin} * min(39%, 50% - 52 * var(--u))`;
+  const seatY = (sin: string) => `50% + ${sin} * min(39%, 50% - 64 * var(--u))`;
   const seatStyle = (i: number): CSSProperties => {
     const { cos, sin } = direction(i);
     return { left: `calc(${seatX(cos)})`, top: `calc(${seatY(sin)})` };
@@ -273,28 +276,69 @@ export function HoldemView({
       ? bestHand([...mySeat.hole, ...s.board]).name
       : null;
 
+  // At a showdown, the five cards that won it stand out and the rest dim.
+  const winning = new Set<Card>();
+  if (result && !result.byFold)
+    for (const id of Object.keys(result.won))
+      if (result.shown[id]) bestHand([...result.shown[id].cards, ...s.board]).cards.forEach((c) => winning.add(c));
+  const markOf = (c: Card) => (winning.size ? (winning.has(c) ? "holdem-card-best" : "holdem-card-dim") : "");
+
   const won = result ? Object.keys(result.won) : [];
   const status = s.winner
     ? `${nameOf(s.winner)} wins the game!`
     : result
       ? won.length === 1
-        ? `${nameOf(won[0])} wins ${result.won[won[0]]}`
+        ? `${won[0] === me ? "You win" : `${nameOf(won[0])} wins`} ${result.won[won[0]]}${result.byFold ? "" : ` with ${lower(result.shown[won[0]].hand)}`}`
         : `${won.map(nameOf).join(" and ")} ${result.pots.length === 1 ? "split the pot" : "win"}`
       : myTurn
         ? "Your turn"
-        : `${nameOf(s.current ?? "")} to act`;
+        : s.current
+          ? `${nameOf(s.current)} to act`
+          : "Showdown";
+
+  const chart = (
+    <ChipGraph history={s.history ?? []} order={s.order} nameOf={nameOf} me={me} startingChips={s.startingChips} />
+  );
+
+  const logLine = (entry: HoldemState["log"][number], i: number) => (
+    <li key={i} className={entry.by ? "" : "holdem-log-dealer"}>
+      {entry.by && <strong>{nameOf(entry.by)} </strong>}
+      {names(entry.text)}
+    </li>
+  );
 
   return (
     <div className="holdem">
       <section className="holdem-table" aria-label="Poker table">
+        <div className="holdem-corner">
+          <Popover label="Game log" buttonClass="btn btn-small" button="Log">
+            {() => (
+              <section className="holdem-log" aria-label="Game log">
+                <h2>Log</h2>
+                <ol reversed>{[...s.log].reverse().map(logLine)}</ol>
+              </section>
+            )}
+          </Popover>
+          <Popover label="Chips over time" buttonClass="btn btn-small" button={<>Chips<span className="holdem-wide"> over time</span></>}>
+            {() => (
+              <section className="holdem-chart" aria-label="Chips over time">
+                <h2>Chips over time</h2>
+                {chart}
+              </section>
+            )}
+          </Popover>
+          <GameMenu rules={<HoldemRules />} muted={muted} onToggleMute={toggleMute} />
+        </div>
+        <ul className="holdem-recent" aria-label="Latest moves">
+          {s.log.slice(-3).map(logLine)}
+        </ul>
+        <div className="holdem-info">
+          <strong>{STREET_NAMES[s.street]}</strong>
+          <span>
+            Hand {s.hand}, blinds {s.smallBlind}/{s.bigBlind}
+          </span>
+        </div>
         <div className="holdem-stage">
-          <div className="holdem-mute">
-            <SoundToggle muted={muted} onToggle={toggleMute} />
-          </div>
-          <div className="holdem-info">
-            Hand {s.hand} · {STREET_NAMES[s.street]} · Blinds {s.smallBlind}/
-            {s.bigBlind}
-          </div>
           <div className="holdem-rail">
             <div className="holdem-felt">
               <div className="holdem-pot">
@@ -310,14 +354,15 @@ export function HoldemView({
               <div className="holdem-board" aria-label="Board">
                 {[0, 1, 2, 3, 4].map((i) =>
                   s.board[i] ? (
-                    <PlayingCard key={i} card={s.board[i]} />
+                    <PlayingCard key={i} card={s.board[i]} mark={`holdem-card-dealt ${markOf(s.board[i])}`} />
                   ) : (
                     <span key={i} className="holdem-card holdem-card-empty" />
                   ),
                 )}
               </div>
               <div
-                className={`holdem-status${myTurn ? " holdem-status-you" : ""}`}
+                className={`holdem-status${myTurn ? " holdem-status-you" : ""}${result ? " holdem-status-won" : ""}`}
+                role="status"
               >
                 {status}
               </div>
@@ -327,7 +372,9 @@ export function HoldemView({
             const seat = s.seats[id];
             const out = seat.hole.length === 0;
             const shown = result?.shown[id];
-            const faceUp = id === me || !!shown;
+            const turned = shown?.cards ?? frame?.faceUp[id]; // face up for everyone
+            // Your own cards are in the bar below the table until hands are shown.
+            const showCards = !out && (id === me ? !!turned : !seat.folded);
             const move: Move | null = out
               ? null
               : seat.folded
@@ -342,16 +389,17 @@ export function HoldemView({
               out ? "holdem-seat-out" : "",
               winners.has(id) ? "holdem-seat-won" : "",
               id === me ? "holdem-seat-me" : "",
+              turned ? "holdem-seat-shown" : "",
             ];
             return (
               <div key={id} className={classes.join(" ")} style={seatStyle(i)}>
-                <div className="holdem-seat-cards">
-                  {!out &&
-                    (!seat.folded || id === me) &&
-                    seat.hole.map((c, k) => (
-                      <PlayingCard key={k} card={c} hidden={!faceUp} />
+                {showCards && (
+                  <div className="holdem-seat-cards">
+                    {seat.hole.map((c, k) => (
+                      <PlayingCard key={k} card={c} hidden={!turned} mark={markOf(c)} />
                     ))}
-                </div>
+                  </div>
+                )}
                 <div className="holdem-seat-plate">
                   <span
                     className="holdem-avatar"
@@ -388,7 +436,8 @@ export function HoldemView({
                   </span>
                 </div>
                 {shown ? (
-                  <div className="holdem-seat-hand">{shown.hand}</div>
+                  // Just the kind of hand; the cards beside it say the rest.
+                  <div className="holdem-seat-hand">{shown.hand.split(",")[0]}</div>
                 ) : (
                   move && (
                     <div className={`holdem-seat-tag holdem-tag-${move.kind}`}>
@@ -425,77 +474,123 @@ export function HoldemView({
         </div>
       </section>
 
-      <div className="holdem-side">
-        {error && <p role="alert">{error}</p>}
+      <section className={`holdem-dock${myTurn ? " is-turn" : ""}`} aria-label="Your hand and actions">
+        {mySeat && mySeat.hole.length > 0 && (
+          <div className={`holdem-mine${mySeat.folded ? " is-folded" : ""}`}>
+            <span className="holdem-mine-cards">
+              {mySeat.hole.map((c) => (
+                <PlayingCard key={c} card={c} />
+              ))}
+            </span>
+            <span>
+              <span className="sr-only">Your hand:</span>
+              <strong>{mySeat.folded ? "Folded" : myHand}</strong>
+            </span>
+          </div>
+        )}
 
-        {myTurn && (
-          <section className="panel holdem-panel holdem-actions">
-            <h3>Your turn</h3>
-            <p className="muted">
-              {owed > 0
-                ? `${Math.min(owed, mySeat!.chips)} to call`
-                : "Nothing to call"}{" "}
-              · Pot {pot}
-            </p>
+        {result ? (
+          <div className="holdem-over">
+            <div>
+              <h2>{s.winner ? `${nameOf(s.winner)} wins the game!` : "Hand over"}</h2>
+              <ul className="holdem-results">
+                {result.pots.map((p, i) => (
+                  <li key={i}>
+                    {p.winners.map(nameOf).join(" and ")} {p.winners.length > 1 ? "split" : "won"}{" "}
+                    {result.pots.length === 1 ? "the pot" : i === 0 ? "the main pot" : `side pot ${i}`} ({p.amount})
+                    {p.hand ? ` with ${lower(p.hand)}` : ""}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            {s.winner ? (
+              <button className="btn btn-primary btn-large" onClick={() => setShowResults(true)}>
+                See results
+              </button>
+            ) : (
+              me && (
+                <button
+                  className="btn btn-primary btn-large"
+                  disabled={busy}
+                  onClick={() => {
+                    skip();
+                    // Someone else may have dealt already while you were looking at the result.
+                    if (game.state?.result) send({ type: "nextHand" });
+                  }}
+                >
+                  Deal next hand
+                </button>
+              )
+            )}
+          </div>
+        ) : myTurn ? (
+          <div className="holdem-actions">
             <div className="holdem-buttons">
               <button
-                className="btn"
+                className="btn btn-large holdem-fold"
                 disabled={!canAct}
-                onClick={() => send({ type: "fold" })}
+                title={owed === 0 ? "Checking is free" : undefined}
+                onClick={() => (owed === 0 && !foldAsked ? setFoldAsked(true) : send({ type: "fold" }))}
               >
-                Fold
+                {foldAsked ? "Fold anyway?" : "Fold"}
               </button>
               {owed === 0 ? (
-                <button
-                  className="btn btn-primary"
-                  disabled={!canAct}
-                  onClick={() => send({ type: "check" })}
-                >
+                <button className="btn btn-large btn-primary" disabled={!canAct} onClick={() => send({ type: "check" })}>
                   Check
                 </button>
               ) : (
-                <button
-                  className="btn btn-primary"
-                  disabled={!canAct}
-                  onClick={() => send({ type: "call" })}
-                >
+                <button className="btn btn-large btn-primary" disabled={!canAct} onClick={() => send({ type: "call" })}>
                   Call {Math.min(owed, mySeat!.chips)}
                   {owed >= mySeat!.chips ? " (all-in)" : ""}
                 </button>
               )}
             </div>
             {limits && (
-              <div className="holdem-raise">
+              <form
+                className="holdem-raise"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (canAct && amount >= limits.min && amount <= limits.max)
+                    send(amount === limits.max ? { type: "allIn" } : { type: "raise", to: amount });
+                }}
+              >
                 <div className="holdem-presets">
-                  <button
-                    className="btn btn-small"
-                    disabled={!canAct}
-                    onClick={() => setRaiseTo(limits.min)}
-                  >
-                    Min
-                  </button>
-                  <button
-                    className="btn btn-small"
-                    disabled={!canAct}
-                    onClick={() => setRaiseTo(potRaise(0.5))}
-                  >
-                    ½ pot
-                  </button>
-                  <button
-                    className="btn btn-small"
-                    disabled={!canAct}
-                    onClick={() => setRaiseTo(potRaise(1))}
-                  >
-                    Pot
-                  </button>
-                  <button
-                    className="btn btn-small"
-                    disabled={!canAct}
-                    onClick={() => setRaiseTo(limits.max)}
-                  >
-                    All-in
-                  </button>
+                  {(
+                    [
+                      ["Min", limits.min],
+                      ["½ pot", potRaise(0.5)],
+                      ["Pot", potRaise(1)],
+                      ["All-in", limits.max],
+                    ] as const
+                  ).map(([label, to]) => (
+                    <button
+                      key={label}
+                      type="button"
+                      className="btn btn-small"
+                      disabled={!canAct}
+                      aria-pressed={amount === to}
+                      onClick={() => setRaiseTo(to)}
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </div>
+                <input
+                  type="number"
+                  className="field"
+                  aria-label={`${betVerb} amount`}
+                  title={`From ${limits.min} to ${limits.max}`}
+                  min={limits.min}
+                  max={limits.max}
+                  value={amount}
+                  onChange={(e) => setRaiseTo(Number(e.target.value))}
+                />
+                <button
+                  className="btn btn-large holdem-raise-go"
+                  disabled={!canAct || amount < limits.min || amount > limits.max}
+                >
+                  {amount === limits.max ? `All-in ${amount}` : `${betVerb} ${amount}`}
+                </button>
                 {stops.length > 1 && (
                   <input
                     type="range"
@@ -508,123 +603,55 @@ export function HoldemView({
                     onChange={(e) => setRaiseTo(stops[Number(e.target.value)])}
                   />
                 )}
-                <div className="holdem-raise-row">
-                  <input
-                    type="number"
-                    className="field"
-                    aria-label={`${betVerb} amount`}
-                    min={limits.min}
-                    max={limits.max}
-                    value={amount}
-                    onChange={(e) => setRaiseTo(Number(e.target.value))}
-                  />
-                  <button
-                    className="btn btn-primary"
-                    disabled={
-                      !canAct || amount < limits.min || amount > limits.max
-                    }
-                    onClick={() =>
-                      send(
-                        amount === limits.max
-                          ? { type: "allIn" }
-                          : { type: "raise", to: amount },
-                      )
-                    }
-                  >
-                    {amount === limits.max
-                      ? `All-in (${amount})`
-                      : `${betVerb} ${amount}`}
-                  </button>
-                </div>
-              </div>
+              </form>
             )}
-          </section>
-        )}
-
-        {result && (
-          <section className="panel holdem-panel">
-            <h3>
-              {s.winner ? `${nameOf(s.winner)} wins the game!` : "Hand over"}
-            </h3>
-            <ul className="holdem-results">
-              {result.pots.map((p, i) => (
-                <li key={i}>
-                  {p.winners.map(nameOf).join(" and ")}{" "}
-                  {p.winners.length > 1 ? "split" : "won"}{" "}
-                  {result.pots.length === 1
-                    ? "the pot"
-                    : i === 0
-                      ? "the main pot"
-                      : `side pot ${i}`}{" "}
-                  ({p.amount})
-                  {p.hand
-                    ? ` with ${p.hand.charAt(0).toLowerCase()}${p.hand.slice(1)}`
-                    : ""}
-                </li>
-              ))}
-            </ul>
-            {!s.winner && me && (
-              <button
-                className="btn btn-primary"
-                disabled={busy}
-                onClick={() => send({ type: "nextHand" })}
-              >
-                Deal next hand
-              </button>
+          </div>
+        ) : (
+          <p className="holdem-wait">
+            {s.current ? (
+              <>
+                Waiting for <strong>{nameOf(s.current)}</strong>
+              </>
+            ) : (
+              "All bets are in"
             )}
-          </section>
+          </p>
         )}
+        {error && <p role="alert">{error}</p>}
+      </section>
 
-        {myHand && (
-          <section className="panel holdem-panel">
-            <span className="muted">Your hand: </span>
-            <strong>{myHand}</strong>
-          </section>
-        )}
+      <MomentStack moments={moments} />
 
-        <section
-          className="panel holdem-panel holdem-log"
-          aria-label="Game log"
+      {s.winner && showResults && (
+        <ResultsDialog
+          title={s.winner === me ? "You win!" : `${nameOf(s.winner)} wins!`}
+          subtitle={`Every chip on the table, after ${s.hand} hands.`}
+          me={me}
+          columns={["Went out"]}
+          totalLabel="Chips"
+          rows={standings(s).map((r) => ({
+            id: r.id,
+            name: nameOf(r.id),
+            rank: r.rank,
+            color: playerColor(s.order.indexOf(r.id)),
+            total: r.chips,
+            cells: [r.outIn === null ? "" : `Hand ${r.outIn}`],
+          }))}
+          onClose={() => setShowResults(false)}
         >
-          <h3>Log</h3>
-          <ol reversed>
-            {[...s.log].reverse().map((entry, i) => (
-              <li key={i} className={entry.by ? "" : "holdem-log-dealer"}>
-                {entry.by && <strong>{nameOf(entry.by)} </strong>}
-                {names(entry.text)}
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <details
-          className="panel holdem-panel holdem-collapsible"
-          aria-label="Chips over time"
-        >
-          <summary>
-            <strong>Chips</strong>
-          </summary>
-          <ChipGraph
-            history={s.history ?? []}
-            order={s.order}
-            nameOf={nameOf}
-            me={me}
-            startingChips={s.startingChips}
-          />
-        </details>
-
-        <HoldemRules />
-      </div>
+          {chart}
+        </ResultsDialog>
+      )}
     </div>
   );
 }
 
+const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+
 export function HoldemRules() {
   return (
-    <details className="panel holdem-panel holdem-rules">
-      <summary>
-        <strong>Rules</strong>
-      </summary>
+    <div className="holdem-rules">
+      <h2>Texas Hold'em rules</h2>
       <ul>
         <li>
           Each hand, everyone gets 2 private cards. Five shared cards are dealt
@@ -668,6 +695,6 @@ export function HoldemRules() {
           <li key={c}>{c}</li>
         ))}
       </ol>
-    </details>
+    </div>
   );
 }

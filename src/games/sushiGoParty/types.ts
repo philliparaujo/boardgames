@@ -94,6 +94,6 @@ export interface SgpState {
 }
 
 export type SgpAction =
-  | { type: "start"; menu: string }
+  | { type: "start"; menu: string; cards?: Kind[] } // cards: only for a custom menu
   | { type: "pick"; cardId: number; targets?: Targets; bonuses?: Bonus[] }
   | { type: "menuPick"; cardId: number; targets?: Targets };

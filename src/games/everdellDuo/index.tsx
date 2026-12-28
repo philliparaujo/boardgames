@@ -11,6 +11,7 @@ const everdellDuo: GameDefinition<DuoState, DuoAction> = {
   maxPlayers: 2,
   parseAction,
   reduce,
+  needsPlayer: (s, id) => (s.pending ? s.pending.player : s.current) === id,
   Component: EverdellDuoView as GameDefinition<DuoState, DuoAction>["Component"],
 };
 

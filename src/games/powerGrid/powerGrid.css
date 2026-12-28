@@ -1,0 +1,931 @@
+/* Power Grid: a steel control room with safety yellow. Everything is prefixed "pg" so it
+   can't affect other games. */
+.theme-powerGrid {
+  --bg: #c9d1d5;
+  --paper: #f6f8f8;
+  --cream: #e3e9eb;
+  --ink: #1b2226;
+  --muted: #4d5a61;
+  --line: #cfd8dc;
+  --line-strong: #8d9ba2;
+  --accent: #ffd21f;
+  --accent-dark: #f2bf00;
+  --accent-ink: #1b2226;
+  --sun: #ffd21f;
+  --sun-ink: #1b2226;
+  --danger: #b3202c;
+  --focus: #1b2226;
+  --radius: 8px;
+  --radius-small: 6px;
+  --font-display: "Barlow Condensed", "Barlow", system-ui, sans-serif;
+  --font-body: "Barlow", "Segoe UI", system-ui, sans-serif;
+  --moments-top: 92px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.pg {
+  display: flex;
+  flex-direction: column;
+}
+/* Wide: players across the top, then the map with the fuel market, and the action column. */
+@media (min-width: 900px) {
+  .pg {
+    height: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(330px, 27vw, 400px);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "top top" "map side";
+  }
+  .theme-powerGrid {
+    --moments-right: clamp(330px, 27vw, 400px);
+  }
+}
+
+/* --- Players, in turn order --- */
+.pg-top {
+  grid-area: top;
+  display: flex;
+  gap: 8px;
+  padding: 6px 8px;
+  background: #1b2226;
+  color: #f6f8f8;
+}
+.pgs-players {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pgs-prow {
+  flex: 1 1 0;
+  min-width: 0;
+  container-type: inline-size;
+  padding: 3px 7px 6px;
+  border-radius: 6px;
+  border-top: 5px solid var(--pc);
+  background: #303b41;
+}
+.pgs-prow.is-acting {
+  background: #f6f8f8;
+  color: #1b2226;
+  box-shadow: 0 0 0 3px #ffd21f;
+}
+.pgs-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 16.5px;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.pgs-name strong {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pgs-stats {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 700;
+}
+.pgs-stats > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.pgs-prow:not(.is-acting) .pgs-stats svg[aria-label="City"] path {
+  fill: #cfd8dc;
+}
+.pgs-pow {
+  color: #8fe6a5;
+}
+.is-acting .pgs-pow {
+  color: #17683a;
+}
+.pgs-pow-waste {
+  color: #ffc56b;
+}
+.is-acting .pgs-pow-waste {
+  color: #8a4b00;
+}
+.pgs-badge {
+  flex: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+.pgs-plants {
+  display: flex;
+  gap: 5px;
+  min-height: 26px;
+  margin-top: 4px;
+}
+.pg-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  padding-right: 8px;
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #8d9ba2;
+  color: #1b2226;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 26px;
+}
+.pg-strip > b {
+  padding: 0 7px;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 17px;
+}
+.pg-strip > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+.pg-strip .pg-strip-fuel {
+  gap: 2px;
+}
+.pg-strip-fuel i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid #1b2226;
+}
+.pg-strip-fuel .is-full {
+  background: #1b2226;
+}
+/* Many players: each plant folds into a small card. */
+@container (max-width: 560px) {
+  .pg-strip {
+    flex: 0 1 62px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 3px;
+    padding: 0 4px 3px 0;
+    font-size: 13.5px;
+    line-height: 19px;
+  }
+  .pg-strip > b {
+    padding: 0 5px;
+    border-radius: 0 0 4px 0;
+    font-size: 15px;
+  }
+  .pg-strip > span:nth-child(2) {
+    order: 2;
+    flex: 1 0 100%;
+    justify-content: center;
+  }
+  .pg-strip .pg-strip-fuel {
+    order: 3;
+    flex: 1 0 100%;
+    justify-content: center;
+  }
+}
+@container (max-width: 250px) {
+  .pgs-badge {
+    display: none;
+  }
+  .pgs-stats {
+    gap: 6px;
+  }
+}
+.pg-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  overflow: hidden;
+  padding: 0 4px 0 0;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.4);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.pg-tag b {
+  padding: 0 4px;
+  background: #fff;
+  color: #1b2226;
+}
+.pg-round {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-display);
+  font-size: 14px;
+  line-height: 1.05;
+  text-align: center;
+}
+
+/* --- Map and fuel market --- */
+.pg-map {
+  grid-area: map;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pg-board-wrap {
+  flex: 1;
+  min-height: 0;
+}
+.pg-board {
+  position: relative;
+  height: 100%;
+  background: #dfe6dd;
+}
+.pg-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-family: var(--font-body);
+}
+.pgm-tip { position: absolute; z-index: 5; pointer-events: none; box-sizing: border-box; padding: 12px 14px; border-radius: 10px;
+  background: rgba(28,25,23,0.95); color: #fafaf9; font-size: 14px; line-height: 1.4; box-shadow: 0 6px 20px rgba(0,0,0,0.35); overflow: hidden; }
+.pgm-tip h4 { margin: 0 0 4px; font-size: 16.5px; display: flex; justify-content: space-between; gap: 8px; }
+.pgm-tip .pgm-sub { color: #d6d3d1; font-size: 14px; }
+.pgm-row { display: flex; justify-content: space-between; gap: 10px; font-size: 15.5px; }
+.pgm-row b { font-size: 18px; }
+.pgm-total { border-top: 1px solid rgba(255,255,255,0.25); margin-top: 4px; padding-top: 4px; font-weight: 700; font-size: 18px; }
+.pgm-note { margin-top: 6px; padding: 6px 8px; border-radius: 6px; font-size: 14px; }
+.pgm-bad { background: rgba(220,38,38,0.28); }
+.pgm-info { background: rgba(255,255,255,0.12); }
+.pgm-ok { background: rgba(22,163,74,0.32); }
+.pgm-dot { display: inline-block; width: 10px; height: 10px; border-radius: 5px; border: 1.5px solid #fff; margin-right: 5px; vertical-align: middle; }
+.pgm-label { color: #ffd21f; font-size: 14px; margin: 6px 0 2px; }
+.pgm-city:focus { outline: none; }
+.pgm-city:focus-visible .pgm-node { stroke: #1b2226; stroke-width: 4; }
+.pgm-pulse { animation: pgm-pulse 1.6s ease-in-out infinite; }
+@keyframes pgm-pulse { 0%, 100% { opacity: 0.95; } 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .pgm-pulse { animation: none; } }
+
+.pg-res {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 12px;
+  padding: 6px 8px;
+  background: var(--paper);
+}
+.pg-res-track {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+}
+.pg-res-name {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  font-weight: 700;
+  line-height: 1;
+}
+.pg-res-space {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px var(--rc);
+  text-align: center;
+}
+.pg-res-space b {
+  display: block;
+  background: var(--rc);
+  color: #fff;
+  font-size: 14px;
+  line-height: 18px;
+}
+.pg-res-space > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  height: 22px;
+}
+.pg-res-space i {
+  width: 5px;
+  height: 5px;
+  margin: 0 2px;
+  border-radius: 50%;
+  background: #aab6bc;
+}
+.pg-res-space.is-empty {
+  box-shadow: inset 0 0 0 1.5px #b7c2c7;
+  background: transparent;
+}
+.pg-res-space.is-empty b {
+  background: #cdd6da;
+  color: #4d5a61;
+}
+
+/* --- Side column --- */
+.pg-side {
+  grid-area: side;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+}
+.pg-side h2,
+.pg-side h3 {
+  margin: 0;
+}
+.pg-side h3 {
+  font-size: 17px;
+}
+.pg-side h3 small {
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.pg-side p {
+  margin: 0;
+}
+.pgs-banner,
+.pg-panel,
+.pga-panel,
+.pgb-panel,
+.pg-market,
+.pg-more,
+.pgs-log {
+  flex: none;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: var(--paper);
+}
+.pgs-banner {
+  border-left: 8px solid var(--line-strong);
+}
+/* Hazard stripes: it's on you. */
+.pgs-banner-go {
+  border-left: 0;
+  padding-left: 19px;
+  background: repeating-linear-gradient(-45deg, #1b2226 0 7px, #ffd21f 7px 14px) left / 10px 100% no-repeat, #fff;
+}
+.pgs-track {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.pgs-track .pgs-on {
+  padding: 0 8px;
+  border-radius: 4px;
+  background: #1b2226;
+  color: #ffd21f;
+}
+.pgs-banner-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pgs-banner-top h2 {
+  font-size: 22.5px;
+  line-height: 1.05;
+}
+.pgs-mine {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-display);
+  font-size: 23px;
+  font-weight: 700;
+}
+.pgs-final {
+  color: var(--danger);
+}
+.pgs-banner-actions {
+  margin-top: 8px;
+}
+.pgs-banner-actions .btn {
+  width: 100%;
+  min-height: 46px;
+  font-size: 16.5px;
+}
+.pg-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pg-cities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 118px;
+  overflow-y: auto;
+}
+.pg-pick summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+.pg-pick .pg-cities {
+  margin: 8px 0;
+}
+.pg-pick > .btn {
+  width: 100%;
+}
+.pg-cities .btn {
+  padding: 3px 9px;
+}
+.pg-cities [aria-pressed="true"] {
+  background: #1b2226;
+  border-color: #1b2226;
+  color: #fff;
+}
+
+/* --- Plant cards --- */
+.pg-market-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+.pg-panel .pg-market-row {
+  margin: 0;
+}
+.pg-plant {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 82px;
+  overflow: hidden;
+  padding: 0;
+  border: 2px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 700;
+  text-align: left;
+}
+.pg-market-row .pg-plant {
+  width: 100%;
+}
+.pg-plant.is-lg {
+  width: 116px;
+  font-size: 20px;
+}
+button.pg-plant:not(:disabled) {
+  cursor: pointer;
+}
+button.pg-plant:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+.pg-plant.is-current {
+  border-color: #1f5fd0;
+  box-shadow: 0 0 0 1px #1f5fd0;
+}
+.pg-plant.is-future {
+  opacity: 0.62;
+}
+.pg-plant.is-selected {
+  border-color: #1b2226;
+  box-shadow: 0 0 0 3px #ffd21f;
+}
+button.pg-plant:disabled:not(.is-current) {
+  opacity: 0.55;
+}
+.pg-plant-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  padding: 3px 5px 3px 3px;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 14px;
+  line-height: 1.2;
+  text-transform: capitalize;
+}
+.pg-plant-band b {
+  min-width: 25px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: #fff;
+  color: #1b2226;
+  font-size: 16.5px;
+  text-align: center;
+}
+/* The fuel icon says it already. */
+.is-sm .pg-plant-band span {
+  display: none;
+}
+.pg-plant-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  padding: 5px 6px;
+  font-size: 15.5px;
+  line-height: 1;
+}
+.pg-plant-body > span {
+  display: inline-flex;
+  align-items: center;
+}
+.is-lg .pg-plant-body {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px;
+  font-size: 20px;
+}
+.is-sm .pg-plant-body small {
+  display: none;
+}
+.pg-plant-body small {
+  font-size: 14px;
+}
+.pg-plant-stored {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 0 6px 6px;
+}
+.pg-plant-stored i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid #1b2226;
+}
+.is-sm .pg-plant-stored {
+  gap: 2px;
+}
+.is-sm .pg-plant-stored i {
+  width: 9px;
+  height: 9px;
+}
+.pg-plant-stored .is-full {
+  background: #1b2226;
+}
+.pg-plant-sale {
+  background: #17683a;
+  color: #fff;
+  font-size: 13px;
+  text-align: center;
+}
+
+/* --- Auction --- */
+.pga-panel,
+.pgb-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pga-head,
+.pgb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pga-title,
+.pgb-title {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+}
+.pga-blue {
+  color: #1f5fd0;
+}
+/* The banner already shows your coins. */
+.pga-money,
+.pgb-money {
+  display: none;
+}
+.pga-row,
+.pgb-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.pga-lot {
+  gap: 16px;
+}
+.pga-high {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.pga-high strong {
+  font-family: var(--font-display);
+  font-size: 44px;
+  line-height: 1;
+}
+.pga-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border-radius: 5px;
+  background: var(--cream);
+  font-size: 14px;
+  font-weight: 600;
+}
+.pga-chip.pga-turn {
+  background: #1b2226;
+  color: #ffd21f;
+}
+.pga-chip.pga-out {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.pga-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid #fff;
+}
+.pga-stepper {
+  display: inline-flex;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: #fff;
+}
+.pga-stepper button {
+  width: 42px;
+  min-height: 42px;
+  border: 0;
+  background: var(--cream);
+  font-size: 22px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pga-stepper button:disabled {
+  color: #9aa7ad;
+  cursor: not-allowed;
+}
+.pga-stepper output {
+  display: grid;
+  place-items: center;
+  min-width: 56px;
+  font-family: var(--font-display);
+  font-size: 25px;
+  font-weight: 700;
+}
+.pga-bid,
+.pgb-go {
+  flex: 1;
+}
+.pga-bid small {
+  font-size: 14px;
+  font-weight: 500;
+}
+.pga-kept {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-left: 6px;
+  padding-left: 12px;
+  border-left: 2px solid var(--line-strong);
+}
+.pga-note,
+.pgb-note {
+  color: var(--muted);
+}
+
+/* --- Buying fuel --- */
+.pgb-warn {
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: #ffe9b8;
+  color: #5c3600;
+  font-weight: 600;
+}
+.pgb-plant {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+  border-radius: 8px;
+  background: var(--cream);
+}
+.pgb-plant.pgb-sel {
+  box-shadow: 0 0 0 3px #ffd21f;
+}
+.pgb-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pgb-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.pgb-slot {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  border: 2px solid #8d9ba2;
+  background: #fff;
+}
+.pgb-slot.pgb-stored {
+  border-color: #1b2226;
+}
+.pgb-slot.pgb-pending {
+  border: 2px dashed #1b2226;
+  background: #ffe98a;
+}
+.pgb-row .btn-small {
+  padding: 3px 9px;
+}
+
+/* --- Details, payment table, log --- */
+.pg-more summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 16.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pg-more .pg-market {
+  padding: 8px 0 0;
+}
+.pg-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+.pgi-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  margin: 8px 0;
+}
+.pgi-cell {
+  padding: 2px 0;
+  border-radius: 5px;
+  color: #1b2226;
+  line-height: 1.15;
+  text-align: center;
+}
+.pgi-c {
+  font-size: 13px;
+}
+.pgi-v {
+  font-weight: 700;
+}
+.pgi-own {
+  box-shadow: inset 0 0 0 2px #1b2226;
+}
+.pgi-now {
+  outline: 3px solid #17683a;
+  outline-offset: -1px;
+}
+.pgi-cap {
+  border-bottom: 4px solid #b45309;
+}
+.pgi-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 14px;
+}
+.pgi-key {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin-right: 4px;
+  border-radius: 3px;
+  vertical-align: -2px;
+}
+.pgs-log {
+  flex: 1 0 110px;
+  overflow-y: auto;
+  font-size: 14px;
+}
+.pgs-log-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pgs-log-toggle {
+  border: 0;
+  background: none;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.pgs-log ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pgs-log li {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 1px 0;
+}
+.pgs-log-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+/* --- Narrow: one column, with what you have to do kept in view --- */
+@media (max-width: 899px) {
+  .pg-top {
+    overflow-x: auto;
+  }
+  .pgs-prow {
+    flex: 1 0 172px;
+  }
+  .pg-round {
+    order: -1;
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    padding-right: 4px;
+    background: #1b2226;
+  }
+  .pg-side {
+    display: contents;
+  }
+  .pg-side > * {
+    order: 2;
+    margin: 8px 8px 0;
+  }
+  .pg-side > .pgs-banner {
+    order: 1;
+    position: sticky;
+    top: 6px;
+    z-index: 20;
+    box-shadow: 0 4px 14px rgba(27, 34, 38, 0.3);
+  }
+  .pg-map {
+    order: 3;
+    margin-top: 8px;
+  }
+  .pg-side > .pg-more {
+    order: 4;
+  }
+  /* While you build, the map comes first. */
+  .pg.is-build .pg-side > *:not(.pgs-banner, .pgs-log) {
+    order: 4;
+  }
+  .pg-side > .pgs-log {
+    order: 5;
+    flex: none;
+    margin-bottom: 8px;
+  }
+  .pg-board-wrap {
+    flex: none;
+    overflow-x: auto;
+  }
+  .pg-board {
+    width: max(100%, 640px);
+    height: auto;
+    aspect-ratio: 1.35;
+  }
+}
+@media (max-width: 700px) {
+  .pg-res {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -59,7 +59,7 @@ describe("EvolutionView", () => {
     expect(html).toContain("Your hand · 5 cards");
     expect(html).toContain("Climate: Temperate");
     expect(html).toContain("Bob");
-    expect(html).toContain("food screen: hidden");
+    expect(html).toContain("hidden until the end");
   });
 
   it("hides face-down traits from other players but not from their owner", () => {
@@ -126,8 +126,8 @@ describe("EvolutionView", () => {
     ];
     const html = render(g, "alice");
     expect(html).toContain("Bob wins!");
-    expect(html).toContain("food screen: ");
-    expect(html).not.toContain("food screen: hidden");
+    expect(html).toContain("Final results");
+    expect(html).not.toContain("hidden until the end");
   });
 
   it("plays a sound when it becomes your turn", () => {

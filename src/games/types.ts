@@ -28,6 +28,9 @@ export interface GameDefinition<S = unknown, A = unknown> {
   // Must not mutate `game`. It runs on the acting player's client, both to predict
   // the result and inside the Firestore transaction.
   reduce?: (game: GameDoc<S>, action: A, playerId: string) => GameDoc<S>;
+  // True while the game is waiting for this player. Only used to show "Your turn" in the
+  // lobby and the browser tab.
+  needsPlayer?: (state: S, playerId: string) => boolean;
   Component: ComponentType<GameViewProps<S, A>>;
 }
 
