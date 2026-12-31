@@ -1,13 +1,13 @@
 {
   "files": {
-    "main.css": "/boardgames/static/css/main.f0a77137.css",
-    "main.js": "/boardgames/static/js/main.3821fe2d.js",
+    "main.css": "/boardgames/static/css/main.1a229d07.css",
+    "main.js": "/boardgames/static/js/main.4e46bf6d.js",
     "index.html": "/boardgames/index.html",
-    "main.f0a77137.css.map": "/boardgames/static/css/main.f0a77137.css.map",
-    "main.3821fe2d.js.map": "/boardgames/static/js/main.3821fe2d.js.map"
+    "main.1a229d07.css.map": "/boardgames/static/css/main.1a229d07.css.map",
+    "main.4e46bf6d.js.map": "/boardgames/static/js/main.4e46bf6d.js.map"
   },
   "entrypoints": [
-    "static/css/main.f0a77137.css",
-    "static/js/main.3821fe2d.js"
+    "static/css/main.1a229d07.css",
+    "static/js/main.4e46bf6d.js"
   ]
 }
