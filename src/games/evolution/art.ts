@@ -22,6 +22,12 @@ export const TRAIT_ART: Partial<Record<TraitKey, string>> = {
   scavenger: "scavenger.jpg",
   symbiosis: "symbiosis.jpg",
   warning: "warning.jpg",
+  frills: "frills.jpg",
+  fur: "fur.jpg",
+  hibernation: "hibernation.jpg",
+  migratory: "migratory.jpg",
+  mud: "mud.jpg",
+  nocturnal: "nocturnal.jpg",
 };
 
 const CARDS = `${process.env.PUBLIC_URL ?? ""}/evolution/cards`;

@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { GameDoc, GameRecord } from "../../types";
 import { TRAIT_ART } from "./art";
+import { CardScene } from "./CardArt";
 import { diffBoards } from "./boardFx";
 import { EvolutionView, TraitCard } from "./EvolutionView";
 import { feedOptions, playing, reduce, TRAIT_KEYS, TRAITS } from "./rules";
@@ -265,16 +266,13 @@ describe("EvolutionView", () => {
     jest.useRealTimers();
   });
 
-  // The art is git-ignored, so only check the files on a copy that has them.
-  it("has a picture file for every trait listed in TRAIT_ART", () => {
-    const files = Object.entries(TRAIT_ART);
-    const present = files.filter(([, file]) =>
-      existsSync(`public/evolution/cards/${file}`),
-    );
-    if (present.length === 0) return;
-    expect(files.filter((f) => !present.includes(f)).map(([t]) => t)).toEqual(
-      [],
-    );
+  it("has a picture file for every trait", () => {
+    expect(TRAIT_KEYS.filter((t) => !TRAIT_ART[t])).toEqual([]);
+    expect(
+      Object.entries(TRAIT_ART)
+        .filter(([, file]) => !existsSync(`public/evolution/cards/${file}`))
+        .map(([t]) => t),
+    ).toEqual([]);
   });
 
   it("lists pictures only for real traits and shows them on the card", () => {
@@ -284,11 +282,13 @@ describe("EvolutionView", () => {
     expect(
       renderToStaticMarkup(<TraitCard card={{ id: 1, t: "ambush" }} />),
     ).toContain("/evolution/cards/ambush.jpg");
-    // Traits without a picture file get a drawn scene instead.
     const fur = renderToStaticMarkup(<TraitCard card={{ id: 2, t: "fur" }} />);
     expect(fur).toContain("Heavy Fur");
-    expect(fur).not.toContain("<img");
-    expect(fur).toContain("aop-card-scene");
+    expect(fur).toContain("/evolution/cards/fur.jpg");
+    // A missing or broken picture falls back to a drawn scene.
+    expect(
+      renderToStaticMarkup(<CardScene t="fur" index={2} />),
+    ).toContain("aop-card-scene");
   });
 
   it("shows each trait's weather icons", () => {

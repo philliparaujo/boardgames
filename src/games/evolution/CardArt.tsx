@@ -87,7 +87,7 @@ export function CardArt({ t, index }: { t: TraitKey; index: number }) {
         alt=""
         loading="lazy"
         draggable={false}
-        // The art files are git-ignored: fall back to the drawn scene if this copy lacks one.
+        // Fall back to the drawn scene if the file is missing or fails to load.
         onError={() => setFailed(true)}
       />
     );
