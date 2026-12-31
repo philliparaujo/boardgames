@@ -4,5 +4,3 @@ build
 .env.local
 .env.*.local
 
-# Card art cut from the published game; kept local only
-public/evolution/cards/*.jpg
