@@ -1,9 +1,12 @@
 import { existsSync } from "fs";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { GameDoc, GameRecord } from "../../types";
 import { TRAIT_ART } from "./art";
+import { diffBoards } from "./boardFx";
 import { EvolutionView, TraitCard } from "./EvolutionView";
-import { reduce, TRAIT_KEYS, TRAITS } from "./rules";
+import { feedOptions, playing, reduce, TRAIT_KEYS, TRAITS } from "./rules";
 import { aopSounds } from "./sounds";
 import { AopState } from "./types";
 
@@ -141,6 +144,125 @@ describe("EvolutionView", () => {
     const g = toPlay(placed);
     expect(aopSounds(placed.state!, g.state!, first)).toContain("yourTurn");
     expect(aopSounds(null, g.state!, first)).toEqual([]);
+  });
+
+  it("finds what changed on the board, for the animations", () => {
+    const a = JSON.parse(JSON.stringify(started.state)) as AopState;
+    const [p1, p2] = a.order;
+    const hunter = a.players[p1].species[0];
+    const prey = a.players[p2].species[0];
+    hunter.pop = 3;
+    prey.pop = 2;
+    hunter.traits = [{ id: 7001, t: "carnivore", hidden: true }];
+    expect(diffBoards(a, JSON.parse(JSON.stringify(a)))).toBeNull();
+
+    const b = JSON.parse(JSON.stringify(a)) as AopState;
+    b.players[p1].species[0].food = 2;
+    b.players[p1].species[0].traits[0].hidden = false;
+    b.players[p2].species[0].pop = 1;
+    b.wh = a.wh + 3;
+    b.log.push({
+      text: `{${p1}}'s ${hunter.name} attacks {${p2}}'s ${prey.name}.`,
+      kind: "meat",
+    });
+    const d = diffBoards(a, b)!;
+    expect(d.species[hunter.id].cls).toEqual(
+      expect.arrayContaining(["aop-fx-eat", "aop-fx-lunge"]),
+    );
+    expect(d.species[prey.id].cls).toEqual(
+      expect.arrayContaining(["aop-fx-hurt", "aop-fx-hit"]),
+    );
+    expect(d.species[prey.id].pop).toBe(2); // the Population before, so the lost cell can fade out
+    expect(d.flipped).toEqual([7001]);
+    expect(d.wh).toBe(a.wh);
+    expect(d.ghostsFrom).toBe(Infinity);
+
+    const c = JSON.parse(JSON.stringify(b)) as AopState;
+    c.players[p2].species = [];
+    c.fallen = [
+      { owner: p2, name: prey.name, body: 1, traits: [], fate: "starved" },
+    ];
+    expect(diffBoards(b, c)!.ghostsFrom).toBe(0);
+  });
+
+  it("plays a sound when the climate moves or an event happens", () => {
+    const a = JSON.parse(JSON.stringify(started.state)) as AopState;
+    const warmer = { ...a, climate: a.climate + 1 };
+    expect(aopSounds(a, warmer, a.order[0])).toContain("warmer");
+    expect(aopSounds(warmer, a, a.order[0])).toContain("colder");
+    const env = {
+      suns: 0,
+      snows: 0,
+      from: 4,
+      to: 4,
+      label: "",
+      event: "wildfire" as const,
+      food: 0,
+      cards: 0,
+      added: 0,
+      losses: [],
+    };
+    const ev = { ...a, phase: "climate" as const, env };
+    expect(aopSounds(a, ev, a.order[0])).toContain("event");
+  });
+
+  it("animates changes and feeds a species when you click its board", async () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    jest.useFakeTimers();
+    // Play to the Feeding Phase with food in the Watering Hole. Food cards without weather
+    // icons keep the climate where it is, so no species dies before feeding.
+    let g = toPlay(started);
+    g.state!.order.forEach((id, k) => {
+      g.state!.players[id].foodCard = { id: 8000 + k, t: "horns" };
+    });
+    for (let k = 0; k < 30 && g.state!.phase === "play"; k++) {
+      const st = g.state!;
+      const id = st.order.find((x) => playing(st, x))!;
+      g = reduce(g, { type: "donePlaying" }, id);
+    }
+    for (const id of g.state!.order)
+      if (g.state!.phase === "climate") g = reduce(g, { type: "continue" }, id);
+    g.state!.wh = 5;
+    const me = g.state!.order[g.state!.turn];
+    const o = feedOptions(g.state!, me).find((x) => x.k === "plant")!;
+    const sp = g.state!.players[me].species[o.si];
+    const actions: unknown[] = [];
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    const show = (game: GameDoc<AopState>) =>
+      act(() =>
+        root.render(
+          <EvolutionView
+            game={{ ...game, id: "g1" }}
+            playerId={me}
+            onAction={async (a) => void actions.push(a)}
+          />,
+        ),
+      );
+    show(g);
+
+    // Clicking the board itself (not a button) eats.
+    const board = Array.from(
+      el.querySelectorAll<HTMLElement>(".aop-me .aop-species"),
+    ).find((b) => b.textContent?.includes(sp.name))!;
+    expect(board.className).toContain("aop-clickable");
+    await act(async () =>
+      board.querySelector<HTMLElement>(".aop-species-name")!.click(),
+    );
+    expect(actions).toEqual([{ type: "eat", species: sp.id }]);
+
+    // The eat arrives: the species glows and the eaten token fades out of the Watering Hole.
+    show(reduce(g, { type: "eat", species: sp.id }, me));
+    expect(el.querySelector(".aop-fx-eat")).not.toBeNull();
+    expect(el.querySelector(".aop-token-gone")).not.toBeNull();
+    expect(el.querySelector(".aop-hole-delta")?.textContent).toBe("−1");
+    act(() => void jest.advanceTimersByTime(2000));
+    expect(el.querySelector(".aop-fx-eat")).toBeNull();
+
+    act(() => root.unmount());
+    el.remove();
+    jest.useRealTimers();
   });
 
   // The art is git-ignored, so only check the files on a copy that has them.

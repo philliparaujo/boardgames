@@ -146,18 +146,25 @@ export function Creature({ body, traits, color, name }: { body: number; traits: 
   );
 }
 
-// The Watering Hole, with one token per plant food (up to 48 drawn).
-export function WateringHole({ food }: { food: number }) {
+// The Watering Hole, with one token per plant food (up to 48 drawn). Given the food before a change, tokens
+// that were eaten fade out and new ones drop in.
+export function WateringHole({ food, prev = null }: { food: number; prev?: number | null }) {
   const tokens = [];
-  for (let k = 0; k < Math.min(food, 48); k++) {
+  const was = prev ?? food;
+  for (let k = 0; k < Math.min(Math.max(food, was), 48); k++) {
     const r = Math.sqrt((k + 0.5) / 48);
     const a = k * 2.39996;
     const x = 160 + r * 104 * Math.cos(a);
     const y = 74 + r * 38 * Math.sin(a);
     tokens.push(
       <g key={k} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`}>
-        <circle r="7.5" fill="#4f9a34" stroke="#2c5e17" strokeWidth="1.5" />
-        <path d="M-3 3 Q-3 -4 4 -4 Q4 3 -3 3 Z" fill="#a9dc7a" />
+        <g
+          className={k >= food ? "aop-token-gone" : k >= was ? "aop-token-new" : undefined}
+          style={k >= was && k < food ? { animationDelay: `${Math.min(k - was, 20) * 40}ms` } : undefined}
+        >
+          <circle r="7.5" fill="#4f9a34" stroke="#2c5e17" strokeWidth="1.5" />
+          <path d="M-3 3 Q-3 -4 4 -4 Q4 3 -3 3 Z" fill="#a9dc7a" />
+        </g>
       </g>,
     );
   }
@@ -187,6 +194,12 @@ export function WateringHole({ food }: { food: number }) {
       <text x="160" y="144" textAnchor="middle" className="aop-hole-label">
         WATERING HOLE
       </text>
+      {prev !== null && prev !== food && (
+        <text x="276" y="80" textAnchor="middle" className={`aop-hole-delta${food < prev ? " aop-neg" : ""}`}>
+          {food > prev ? "+" : "−"}
+          {Math.abs(food - prev)}
+        </text>
+      )}
       {food === 0 ? (
         <text x="160" y="86" textAnchor="middle" className="aop-hole-label">
           no plant food

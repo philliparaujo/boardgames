@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useRef, useState } from "react";
+import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { GameRecord } from "../../types";
 import { playerColor } from "../texasHoldem/colors";
 import { inkOn } from "../../ui/color";
@@ -9,6 +9,7 @@ import { GameMenu } from "../../ui/shell";
 import { WaitingRoom } from "../../ui/WaitingRoom";
 import { GameViewProps } from "../types";
 import "./evolution.css";
+import { useBoardFx } from "./boardFx";
 import { CardArt } from "./CardArt";
 import { Creature, WateringHole } from "./Creature";
 import {
@@ -218,6 +219,7 @@ export function EvolutionView({
   const [dropping, setDropping] = useState<{ species: number; trait: number; name: string; from: string } | null>(null);
   const s = game.state;
   const { muted, toggleMute } = useAopSounds(s, playerId);
+  const fx = useBoardFx(s); // what just changed, for the board's animations
 
   // A half-made choice only makes sense on the turn it was started.
   const turnKey = s ? `${s.round}:${s.phase}:${s.turn}` : "";
@@ -331,6 +333,8 @@ export function EvolutionView({
     const vis = own || over;
     const actions: ReactNode[] = [];
     let cls = `aop-species${own ? "" : " aop-compact"}`;
+    // Clicking the board itself does its most likely action: eat, or attack the highlighted prey.
+    let primary: { label: string; go: () => void } | null = null;
     // Where a selected card can go: shown in the trait slot and next to Population and Body
     // Size, in space that is always there, so picking a card doesn't move the board.
     const card = own && myTurnToPlay && !hunting ? selCard : null;
@@ -349,6 +353,7 @@ export function EvolutionView({
           if (n === 0) send({ type: "attack", species: hunting.species, prey: sp.id, cards: [] });
           else setMode({ k: "pick", n, cards: [], then });
         };
+        if (ready) primary = { label: `Attack the ${sp.name}`, go: () => attack(false) };
         actions.push(
           <button key="atk" className="btn btn-small aop-btn-hot" disabled={!ready} onClick={() => attack(false)}>
             Attack{cost ? ` (−${cost} card${cost > 1 ? "s" : ""})` : ""}
@@ -363,6 +368,8 @@ export function EvolutionView({
       }
     } else if (own && myFeedTurn && !mode) {
       const mine = options.filter((o) => o.si === si);
+      if (mine.some((o) => o.k === "plant") && ready)
+        primary = { label: `The ${sp.name} eats plant food`, go: () => send({ type: "eat", species: sp.id }) };
       if (mine.some((o) => o.k === "plant"))
         actions.push(
           <button
@@ -415,9 +422,31 @@ export function EvolutionView({
       ) : null;
     const hungryNow = s!.phase === "feed" ? hungryPop(sp) : 0;
     const danger = !over && s!.phase !== "feed" ? (own ? threat(sp) : 0) : 0;
+    const f = fx.species[sp.id];
+    if (f) cls += ` ${f.cls.join(" ")}`;
+    if (primary) cls += " aop-clickable";
+    // Population cells: a lost one flashes and fades, a new or newly fed one pops in.
+    const popCell = (i: number) => {
+      let c = `${i <= sp.pop ? "on" : ""}${i <= sp.food ? " fed" : ""}`;
+      if (f && i > sp.pop && i <= f.pop) c += " lost";
+      if (f && ((i <= sp.food && i > f.food) || (i <= sp.pop && i > f.pop))) c += " just";
+      return c;
+    };
 
     return (
-      <div key={sp.id} className={cls} style={{ ["--pc" as string]: colorOf(owner) }}>
+      <div
+        key={f ? `${sp.id}-${fx.n}` : sp.id}
+        className={cls}
+        style={{ ["--pc" as string]: colorOf(owner) }}
+        title={primary?.label}
+        onClick={
+          primary
+            ? (e) => {
+                if (!(e.target as HTMLElement).closest("button")) primary!.go();
+              }
+            : undefined
+        }
+      >
         <div className="aop-portrait">
           <Creature
             body={sp.body}
@@ -441,7 +470,7 @@ export function EvolutionView({
             ) : (
               <span
                 key={c.id}
-                className={`aop-chip aop-${TRAITS[c.t].c}${c.hidden ? " aop-chip-hidden" : ""}`}
+                className={`aop-chip aop-${TRAITS[c.t].c}${c.hidden ? " aop-chip-hidden" : ""}${fx.flipped.includes(c.id) ? " aop-fx-flip" : ""}`}
               >
                 <button
                   type="button"
@@ -490,7 +519,7 @@ export function EvolutionView({
               {grow("pop", "Population")}
             </span>
             <div className="aop-cells">
-              {cells((i) => `${i <= sp.pop ? "on" : ""}${i <= sp.food ? " fed" : ""}`)}
+              {cells(popCell)}
             </div>
           </div>
           <div className="aop-track" title="Body Size">
@@ -516,7 +545,7 @@ export function EvolutionView({
     return (
       <div
         key={`ghost-${k}`}
-        className="aop-species aop-compact aop-ghost"
+        className={`aop-species aop-compact aop-ghost${k >= fx.ghostsFrom ? " aop-ghost-new" : ""}`}
         title={`${f.name} ${names(f.fate)}`}
       >
         <div className="aop-portrait">
@@ -735,7 +764,7 @@ export function EvolutionView({
   });
 
   return (
-    <div className={`aop aop-n${s.order.length}`}>
+    <div className={`aop aop-n${s.order.length}`} style={{ ["--aop-tint" as string]: TINT[s.climate] }}>
       <header className="aop-bar">
         <strong className="aop-round">{s.finalRound && !over ? "Final round" : `Round ${s.round}`}</strong>
         <ol className="aop-steps" aria-label="Phase">
@@ -814,7 +843,7 @@ export function EvolutionView({
       <div className="aop-side">
         <ClimateBoard s={s} />
         <section className="aop-hole-wrap" aria-label="Watering Hole">
-          <WateringHole food={s.wh} />
+          <WateringHole food={s.wh} prev={fx.wh} />
           <div className="aop-food-cards">
             {(s.phase === "food" || s.phase === "play") && (
               <>
@@ -1146,8 +1175,30 @@ function RecapPanel({
   return null;
 }
 
-// The Climate Board: seven zones from Ice Age to Scorching, the marker, and the two events.
+// The page is tinted by the climate, from icy blue to scorched orange.
+const TINT = ["#9fcdf299", "#b6d9f377", "#cfe5f355", "#dfece633", "#00000000", "#f6dfae33", "#f3c78f55", "#eeb07477", "#e98a5599"];
+
+// The Climate Board: nine zones from Ice Age to Scorching, the marker, and the two events.
+// When the climate moves, the marker (the current zone's dark plate) slides from the old
+// zone to the new one.
 export function ClimateBoard({ s }: { s: AopState }) {
+  const listRef = useRef<HTMLOListElement>(null);
+  const lastTop = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const li = listRef.current?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!li) return;
+    const top = li.offsetTop;
+    const from = lastTop.current;
+    lastTop.current = top;
+    if (from === null || from === top || typeof li.animate !== "function") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const timing = { duration: 750, easing: "cubic-bezier(0.5, 0, 0.2, 1.15)" };
+    const plate: KeyframeAnimationOptions = { ...timing, pseudoElement: "::before" };
+    li.animate([{ transform: `translateY(${from - top}px)` }, { transform: "none" }], plate);
+    // Dark text until the plate arrives under it.
+    const ink = getComputedStyle(li).getPropertyValue("--ink").trim() || "#2c1c0e";
+    li.animate([{ color: ink }, { color: ink, offset: 0.7 }, { color: "#fff" }], timing);
+  }, [s.climate]);
   const notes: string[] = [];
   if (s.thaw) notes.push(`Glacial Thaw: +${s.thaw} suns next round.`);
   if (s.volcano !== null)
@@ -1171,7 +1222,7 @@ export function ClimateBoard({ s }: { s: AopState }) {
           </span>
         )}
       </div>
-      <ol className="aop-zones">
+      <ol ref={listRef} className="aop-zones">
         {ZONES.map((z, i) => {
           const evs = s.events.filter((ev) => ev.card.zone === i);
           const food = zoneFood(s, i);

@@ -2,6 +2,7 @@ import { GameDoc } from "../../types";
 import {
   attackCost,
   attackInfo,
+  canNewSpecies,
   canPass,
   feedOptions,
   zoneFood,
@@ -111,7 +112,7 @@ function randomMove(g: GameDoc<AopState>): GameDoc<AopState> {
     ) {
       return act(g, { type: "trait", card: card.id, species: sp.id }, id);
     }
-    if (r < 0.7 && pl.species.length < 4)
+    if (r < 0.7 && pl.species.length < 4 && canNewSpecies(s))
       return act(
         g,
         { type: "newSpecies", card: card.id, side: pick(["L", "R"] as const) },
@@ -517,7 +518,14 @@ describe("Evolution rules", () => {
 
   it("triggers an event in the marker's zone and reveals a replacement that waits a round", () => {
     const h = modify(
-      { ann: [{ pop: 2, body: 1 }], ben: [{ pop: 2, body: 3 }] },
+      // Ben's second species is fed by Long Neck, so Fat Tissue keeps its 2 stored food.
+      {
+        ann: [{ pop: 2, body: 1 }],
+        ben: [
+          { pop: 2, body: 3 },
+          { pop: 1, body: 2, fat: 2, traits: tr("fat", "longneck") },
+        ],
+      },
       {
         climate: 6,
         food: ["carnivore", "horns"],
@@ -531,6 +539,9 @@ describe("Evolution rules", () => {
     expect(sp(h, "ann").body).toBe(1);
     expect(sp(h, "ben").body).toBe(2); // shrank before the heat, so Hot no longer reaches it
     expect(sp(h, "ben").pop).toBe(2);
+    // Stored food is trimmed to the new Body Size, and no food was added.
+    expect(sp(h, "ben", 1)).toMatchObject({ body: 1, fat: 1 });
+    expect(s.log.some((l) => l.text.startsWith("Hot: +"))).toBe(false);
     expect(s.events).toHaveLength(1);
     expect(s.events[0]).toMatchObject({ fresh: true });
     expect(s.events[0].card.deck).toBe("hot");

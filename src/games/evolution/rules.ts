@@ -696,7 +696,12 @@ function modifyEnvironment(s: AopState, cardFood: number) {
         break;
       case "desert":
         noFood = true;
-        for (const id of fromFirst(s)) for (const sp of s.players[id].species) sp.body = Math.max(1, sp.body - 1);
+        for (const id of fromFirst(s)) {
+          for (const sp of s.players[id].species) {
+            sp.body = Math.max(1, sp.body - 1);
+            sp.fat = Math.min(sp.fat, sp.body); // Fat Tissue stores at most the Body Size
+          }
+        }
         break;
       case "meteor":
         s.meteor = true;
@@ -734,7 +739,7 @@ function modifyEnvironment(s: AopState, cardFood: number) {
   removeExtinct(s);
 
   const food = cardFood + fxFood;
-  if (fxFood) log(s, `${label}: ${signed(fxFood)} plant food.`, "plant");
+  if (fxFood && !s.meteor && !noFood) log(s, `${label}: ${signed(fxFood)} plant food.`, "plant");
   if (s.meteor) log(s, "Meteorite: no plant food is added.", "warn");
   else if (noFood) log(s, "Desertification: no plant food is added this round.", "warn");
   else if (wildfire) {

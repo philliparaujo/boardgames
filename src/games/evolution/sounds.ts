@@ -19,6 +19,9 @@ export type AopSound =
   | "eat"
   | "attack"
   | "extinct"
+  | "warmer"
+  | "colder"
+  | "event"
   | "yourTurn"
   | "gameWon"
   | "gameLost";
@@ -44,6 +47,18 @@ export function playAopSound(name: AopSound, delay = 0) {
       [392, 311, 247].forEach((f, i) =>
         tone(c, f, d + i * 0.16, 0.3, "triangle", 0.14),
       );
+      break;
+    case "warmer":
+      swish(c, d, 0.5, 0.07);
+      tone(c, 330, d, 0.6, "sine", 0.12, 660);
+      break;
+    case "colder":
+      swish(c, d, 0.5, 0.07);
+      tone(c, 880, d, 0.6, "sine", 0.1, 440);
+      break;
+    case "event":
+      tone(c, 110, d, 0.9, "triangle", 0.18);
+      tone(c, 165, d + 0.05, 0.8, "sine", 0.1);
       break;
     case "yourTurn":
       tone(c, 880, d, 0.18, "sine", 0.2);
@@ -102,6 +117,10 @@ export function aopSounds(
   )
     sounds.push("card");
   if (lines.some((t) => t.includes("goes extinct"))) sounds.push("extinct");
+  if (next.climate !== prev.climate)
+    sounds.push(next.climate > prev.climate ? "warmer" : "colder");
+  if (next.phase === "climate" && prev.phase !== "climate" && next.env?.event)
+    sounds.push("event");
   if (next.phase === "over" && prev.phase !== "over") {
     if (next.players[me])
       sounds.push(
